@@ -169,11 +169,23 @@ class PrefixAndGameTests(unittest.TestCase):
         assert fix is not None
         self.assertEqual(fix.id, "witcher-3")
         self.assertGreaterEqual(len(search_fixes("skyrim")), 1)
-        self.assertEqual(len(search_fixes("")), 20)
+        self.assertEqual(len(search_fixes("")), 22)
         sekiro_fix = match_game_fix(r"C:\Games\Sekiro\sekiro.exe")
         self.assertIsNotNone(sekiro_fix)
         assert sekiro_fix is not None
         self.assertEqual(sekiro_fix.id, "sekiro")
+        fortnite_fix = match_game_fix(r"C:\Games\Fortnite\FortniteGame\Binaries\Win64\FortniteClient-Win64-Shipping.exe")
+        self.assertIsNotNone(fortnite_fix)
+        assert fortnite_fix is not None
+        self.assertEqual(fortnite_fix.id, "fortnite")
+        rust_fix = match_game_fix(r"C:\Games\Rust\RustClient.exe")
+        self.assertIsNotNone(rust_fix)
+        assert rust_fix is not None
+        self.assertEqual(rust_fix.id, "rust")
+        cs2_fix = match_game_fix(r"C:\Games\CS2\game\bin\win64\cs2.exe")
+        self.assertIsNotNone(cs2_fix)
+        assert cs2_fix is not None
+        self.assertEqual(cs2_fix.id, "cs2")
 
         with tempfile.TemporaryDirectory() as tmp:
             paths = get_paths(tmp)

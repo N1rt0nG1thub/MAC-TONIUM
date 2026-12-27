@@ -1,0 +1,37 @@
+name: CI
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+
+jobs:
+  test:
+    name: Test (${{ matrix.os }} / Python ${{ matrix.python-version }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+        python-version: ["3.10", "3.12"]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Run unit tests
+        run: python3 -m unittest discover -s tests -v
+
+      - name: Smoke test CLI (Hackintosh AMD profile)
+        run: |
+          python3 -m mac_tonium doctor --mock hackintosh-amd --json > /dev/null
+          python3 -m mac_tonium presets --json > /dev/null
+          python3 -m mac_tonium games fixes skyrim --json > /dev/null
+          python3 -m mac_tonium bundle-app --launcher --output dist/MAC-TONIUM.app
+          test -f dist/MAC-TONIUM.app/Contents/Info.plist

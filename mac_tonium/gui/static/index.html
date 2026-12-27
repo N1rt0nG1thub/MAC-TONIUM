@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MAC-TONIUM — Proton для macOS и Hackintosh</title>
+  <link rel="icon" type="image/png" href="logo.png" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="bg-orb orb-1"></div>
+  <div class="bg-orb orb-2"></div>
+  <div class="bg-orb orb-3"></div>
+
+  <div class="app-shell">
+    <!-- Sidebar -->
+    <aside class="sidebar">
+      <div class="brand">
+        <img src="logo.png" alt="MAC-TONIUM" class="brand-icon" />
+        <div>
+          <div class="brand-title">MAC-TONIUM</div>
+          <div class="brand-sub" data-i18n="brand_sub">Proton для macOS</div>
+        </div>
+      </div>
+
+      <nav class="nav">
+        <button class="nav-item active" data-tab="overview">
+          <span class="nav-dot"></span>
+          <span data-i18n="nav_overview">Обзор</span>
+        </button>
+        <button class="nav-item" data-tab="library">
+          <span class="nav-dot"></span>
+          <span data-i18n="nav_library">Библиотека</span>
+        </button>
+        <button class="nav-item" data-tab="fixes">
+          <span class="nav-dot"></span>
+          <span data-i18n="nav_fixes">База игр</span>
+        </button>
+        <button class="nav-item" data-tab="prefixes">
+          <span class="nav-dot"></span>
+          <span data-i18n="nav_prefixes">Префиксы</span>
+        </button>
+        <button class="nav-item" data-tab="runtimes">
+          <span class="nav-dot"></span>
+          <span data-i18n="nav_runtimes">Компоненты</span>
+        </button>
+        <button class="nav-item" data-tab="diagnostics">
+          <span class="nav-dot"></span>
+          <span data-i18n="nav_diagnostics">Диагностика</span>
+        </button>
+        <button class="nav-item" data-tab="settings">
+          <span class="nav-dot"></span>
+          <span data-i18n="nav_settings">Настройки</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="mode-pill" id="modeBadge">LIVE API</div>
+        <div class="profile-switcher">
+          <label for="profileSelect" data-i18n="sim_profile">Профиль железа</label>
+          <select id="profileSelect">
+            <option value="live" data-i18n="prof_live">Текущая система</option>
+            <option value="apple-silicon">Apple M3 Max (macOS 15)</option>
+            <option value="hackintosh-amd">Hackintosh RX 6800 XT (OpenCore)</option>
+            <option value="hackintosh-intel">Hackintosh Intel UHD 630</option>
+            <option value="intel-mac">Intel MacBook Pro 16" (5500M)</option>
+          </select>
+        </div>
+        <div class="lang-toggle">
+          <button id="langRu" class="lang-btn active">RU</button>
+          <button id="langEn" class="lang-btn">EN</button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <main class="main">
+      <header class="topbar">
+        <div>
+          <h1 id="pageTitle">Обзор системы</h1>
+          <p id="pageSubtitle" class="muted">Слой совместимости Windows-игр для macOS (Apple Silicon / Intel) и Hackintosh</p>
+        </div>
+        <div class="topbar-actions">
+          <span class="chip chip-version" id="versionChip">v1.0.0</span>
+          <button class="btn btn-primary" id="quickAddBtn" data-i18n="add_game">+ Добавить игру</button>
+        </div>
+      </header>
+
+      <!-- Overview Tab -->
+      <section class="tab-panel active" id="tab-overview">
+        <div class="hero-card">
+          <div class="hero-info">
+            <div class="hero-badges" id="heroBadges"></div>
+            <h2 id="heroCpu">Определение железа…</h2>
+            <p class="hero-gpu" id="heroGpu">—</p>
+          </div>
+          <div class="hero-backend">
+            <div class="label" data-i18n="rec_backend">Рекомендуемый бэкенд</div>
+            <div class="backend-big" id="heroBackend">DXMT</div>
+            <div class="muted small" id="heroMetal">Metal 3</div>
+          </div>
+        </div>
+
+        <div class="stats-grid" id="statsGrid"></div>
+
+        <div class="two-col">
+          <div class="card">
+            <h3 data-i18n="notes_title">Диагностика и рекомендации</h3>
+            <ul class="bullet-list" id="notesList"></ul>
+          </div>
+          <div class="card">
+            <h3 data-i18n="quick_launch">Генератор команды запуска (Proton-style)</h3>
+            <div class="form-row">
+              <input type="text" id="quickExeInput" value="C:\Games\Witcher3\bin\x64\witcher3.exe" />
+              <select id="quickBackendSelect">
+                <option value="auto">auto</option>
+                <option value="dxmt">dxmt</option>
+                <option value="d3dmetal">d3dmetal</option>
+                <option value="dxvk">dxvk</option>
+                <option value="wined3d">wined3d</option>
+              </select>
+              <select id="quickPresetSelect">
+                <option value="balanced">Balanced</option>
+                <option value="performance">Performance</option>
+                <option value="competitive">Competitive</option>
+                <option value="battery">Battery 60</option>
+                <option value="hackintosh-stable">Hackintosh Stable</option>
+              </select>
+              <button class="btn btn-accent" id="genPlanBtn" data-i18n="build_plan">План</button>
+            </div>
+            <pre class="code-box" id="quickPlanBox">Нажмите «План» для генерации команды…</pre>
+            <div class="copy-row">
+              <span class="muted small" id="quickPlanMeta"></span>
+              <button class="btn btn-ghost btn-sm" id="copyPlanBtn" data-i18n="copy">Копировать</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Library Tab -->
+      <section class="tab-panel" id="tab-library">
+        <div class="section-bar">
+          <p class="muted" data-i18n="library_desc">Ваши добавленные Windows-игры с автоматическими фиксами из базы MAC-TONIUM.</p>
+        </div>
+        <div class="card-grid" id="gamesGrid"></div>
+      </section>
+
+      <!-- Fixes DB Tab -->
+      <section class="tab-panel" id="tab-fixes">
+        <div class="section-bar">
+          <input type="text" id="fixesSearch" class="search-input" placeholder="Поиск игры (Cyberpunk, Witcher, Skyrim…)" />
+          <div class="filter-pills" id="ratingFilters">
+            <button class="pill active" data-rating="all">Все</button>
+            <button class="pill" data-rating="platinum">Platinum</button>
+            <button class="pill" data-rating="gold">Gold</button>
+            <button class="pill" data-rating="silver">Silver</button>
+            <button class="pill" data-rating="bronze">Bronze</button>
+          </div>
+        </div>
+        <div class="table-wrap card">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th data-i18n="col_game">Игра</th>
+                <th data-i18n="col_rating">Рейтинг</th>
+                <th>Apple Silicon</th>
+                <th>Hackintosh</th>
+                <th>Winetricks / DLL</th>
+                <th data-i18n="col_notes">Заметки</th>
+              </tr>
+            </thead>
+            <tbody id="fixesTableBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Prefixes Tab -->
+      <section class="tab-panel" id="tab-prefixes">
+        <div class="card form-card">
+          <h3 data-i18n="create_prefix">Создать новый префикс (bottle / compatdata)</h3>
+          <div class="form-row">
+            <input type="text" id="pfxNameInput" placeholder="например: cyberpunk-bottle" />
+            <select id="pfxWinVer">
+              <option value="win10">Windows 10</option>
+              <option value="win11">Windows 11</option>
+              <option value="win81">Windows 8.1</option>
+              <option value="win7">Windows 7</option>
+            </select>
+            <select id="pfxBackend">
+              <option value="auto">auto</option>
+              <option value="dxmt">dxmt</option>
+              <option value="d3dmetal">d3dmetal</option>
+              <option value="dxvk">dxvk</option>
+              <option value="wined3d">wined3d</option>
+            </select>
+            <button class="btn btn-primary" id="createPfxBtn" data-i18n="create">Создать</button>
+          </div>
+        </div>
+        <div class="card-grid" id="prefixesGrid"></div>
+      </section>
+
+      <!-- Runtimes Tab -->
+      <section class="tab-panel" id="tab-runtimes">
+        <div class="card-grid" id="runtimesGrid"></div>
+      </section>
+
+      <!-- Diagnostics & Shaders Tab (v2.0) -->
+      <section class="tab-panel" id="tab-diagnostics">
+        <div class="two-col">
+          <div class="card">
+            <h3>Анализатор логов Wine / DXVK / Metal</h3>
+            <p class="muted small" style="margin-bottom:10px">Вставьте фрагмент лога вылета игры — MAC-TONIUM определит причину и предложит решение.</p>
+            <textarea id="logInput" class="log-textarea" rows="6" placeholder="err:module:import_dll Library vcruntime140.dll not found..."></textarea>
+            <div class="form-row" style="margin-top:10px">
+              <button class="btn btn-primary" id="analyzeLogBtn">Анализировать лог</button>
+              <button class="btn btn-ghost btn-sm" id="sampleLogBtn">Пример лога</button>
+              <button class="btn btn-ghost btn-sm" id="exportReportBtn">Экспорт отчёта (.md)</button>
+            </div>
+            <div id="logIssuesList" class="issues-list" style="margin-top:14px"></div>
+          </div>
+
+          <div class="card">
+            <h3>Шейдерный кэш и автосканер игр</h3>
+            <div id="shaderStatsBox" class="stat-card" style="margin-bottom:14px"></div>
+            <div class="form-row" style="margin-bottom:18px">
+              <button class="btn btn-danger btn-sm" id="clearShadersBtn">Очистить шейдерный кэш</button>
+            </div>
+            <h3>Автопоиск Steam / Heroic</h3>
+            <p class="muted small" style="margin-bottom:10px">Автоматически находит установленные Windows-игры и подбирает фиксы из базы.</p>
+            <div class="form-row">
+              <button class="btn btn-accent" id="scanGamesBtn">Сканировать Steam и Heroic</button>
+            </div>
+            <div id="scanResultsBox" class="issues-list" style="margin-top:12px"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Settings Tab -->
+      <section class="tab-panel" id="tab-settings">
+        <div class="two-col">
+          <div class="card">
+            <h3 data-i18n="settings_engine">Параметры совместимости</h3>
+            <div class="settings-list">
+              <label class="setting-item">
+                <span data-i18n="set_backend">Бэкенд по умолчанию</span>
+                <select id="setBackend">
+                  <option value="auto">auto</option>
+                  <option value="dxmt">dxmt</option>
+                  <option value="d3dmetal">d3dmetal</option>
+                  <option value="dxvk">dxvk</option>
+                  <option value="wined3d">wined3d</option>
+                </select>
+              </label>
+              <label class="setting-item">
+                <span data-i18n="set_hack_safe">Hackintosh Safe Mode</span>
+                <select id="setHackSafe">
+                  <option value="auto">auto</option>
+                  <option value="on">on</option>
+                  <option value="off">off</option>
+                </select>
+              </label>
+              <label class="setting-item">
+                <span>MSync (Mach semaphores)</span>
+                <input type="checkbox" id="setMsync" class="toggle" />
+              </label>
+              <label class="setting-item">
+                <span>ESync</span>
+                <input type="checkbox" id="setEsync" class="toggle" />
+              </label>
+              <label class="setting-item">
+                <span>Metal Performance HUD (FPS)</span>
+                <input type="checkbox" id="setHud" class="toggle" />
+              </label>
+              <label class="setting-item">
+                <span>Rosetta 2 AVX (macOS 15+)</span>
+                <input type="checkbox" id="setAvx" class="toggle" />
+              </label>
+              <label class="setting-item">
+                <span>AMD FSR Upscaling</span>
+                <input type="checkbox" id="setFsr" class="toggle" />
+              </label>
+              <label class="setting-item">
+                <span>Retina HiDPI Mode</span>
+                <input type="checkbox" id="setRetina" class="toggle" />
+              </label>
+              <label class="setting-item">
+                <span>Shader Cache (DXVK / DXMT)</span>
+                <input type="checkbox" id="setShaderCache" class="toggle" />
+              </label>
+              <label class="setting-item">
+                <span>Пресет оптимизации</span>
+                <select id="setPreset">
+                  <option value="balanced">Balanced</option>
+                  <option value="performance">Performance (FSR)</option>
+                  <option value="competitive">Competitive (Low Latency)</option>
+                  <option value="battery">Battery / 60 FPS</option>
+                  <option value="hackintosh-stable">Hackintosh Stable</option>
+                </select>
+              </label>
+              <label class="setting-item">
+                <span>Геймпад (SDL / HID)</span>
+                <select id="setController">
+                  <option value="auto">Auto</option>
+                  <option value="dualsense">DualSense (PS5)</option>
+                  <option value="xbox">Xbox Series</option>
+                  <option value="switch">Switch Pro</option>
+                  <option value="disabled">Disabled</option>
+                </select>
+              </label>
+              <label class="setting-item">
+                <span>Лимит FPS</span>
+                <select id="setFpsLimit">
+                  <option value="0">Без лимита</option>
+                  <option value="30">30 FPS</option>
+                  <option value="60">60 FPS</option>
+                  <option value="120">120 FPS</option>
+                  <option value="144">144 FPS</option>
+                </select>
+              </label>
+            </div>
+            <div style="margin-top:16px">
+              <button class="btn btn-primary" id="saveSettingsBtn" data-i18n="save">Сохранить настройки</button>
+              <span class="muted small" id="settingsSavedMsg" style="margin-left:10px"></span>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3 data-i18n="env_preview">Переменные окружения (для Steam / CLI)</h3>
+            <p class="muted small" data-i18n="env_hint">Можно вставить в параметры запуска игры или ~/.zshrc:</p>
+            <pre class="code-box" id="envPreviewBox"></pre>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Add Game Modal -->
+  <div class="modal-backdrop" id="addGameModal" hidden>
+    <div class="modal card">
+      <div class="modal-head">
+        <h3 data-i18n="add_game_title">Добавить Windows-игру</h3>
+        <button class="icon-close" id="closeModalBtn">×</button>
+      </div>
+      <div class="modal-body">
+        <label class="field">
+          <span data-i18n="field_title">Название</span>
+          <input type="text" id="newGameTitle" placeholder="The Witcher 3: Wild Hunt" />
+        </label>
+        <label class="field">
+          <span data-i18n="field_exe">Путь к .exe</span>
+          <input type="text" id="newGameExe" placeholder="/Users/me/Games/Witcher3/witcher3.exe" />
+        </label>
+        <div class="form-row">
+          <label class="field" style="flex:1">
+            <span data-i18n="field_prefix">Префикс</span>
+            <input type="text" id="newGamePrefix" value="default" />
+          </label>
+          <label class="field" style="flex:1">
+            <span data-i18n="field_backend">Бэкенд</span>
+            <select id="newGameBackend">
+              <option value="auto">auto</option>
+              <option value="dxmt">dxmt</option>
+              <option value="d3dmetal">d3dmetal</option>
+              <option value="dxvk">dxvk</option>
+              <option value="wined3d">wined3d</option>
+            </select>
+          </label>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button class="btn btn-ghost" id="cancelModalBtn" data-i18n="cancel">Отмена</button>
+        <button class="btn btn-primary" id="submitGameBtn" data-i18n="add">Добавить</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" hidden></div>
+
+  <script src="app.js"></script>
+</body>
+</html>

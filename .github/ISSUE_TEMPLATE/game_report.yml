@@ -1,0 +1,57 @@
+name: Game Compatibility Report
+description: Поделиться результатом запуска Windows-игры через MAC-TONIUM
+title: "[Game] "
+labels: ["game-report"]
+body:
+  - type: input
+    id: game
+    attributes:
+      label: Название игры и .exe
+      placeholder: "The Witcher 3: Wild Hunt (witcher3.exe)"
+    validations:
+      required: true
+  - type: dropdown
+    id: rating
+    attributes:
+      label: Рейтинг совместимости
+      options:
+        - Platinum (работает идеально из коробки)
+        - Gold (работает после мелких настроек)
+        - Silver (играбельно, есть мелкие баги)
+        - Bronze (запускается, но с проблемами)
+        - Broken (не запускается / вылетает)
+    validations:
+      required: true
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Платформа
+      options:
+        - Apple Silicon (M1 / M2 / M3 / M4)
+        - Real Intel Mac
+        - Hackintosh (OpenCore / Clover)
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: Конфигурация (macOS, CPU, GPU, RAM)
+      placeholder: "macOS 14.7, Ryzen 7 5800X3D, RX 6800 XT 16 GB, 32 GB RAM"
+    validations:
+      required: true
+  - type: dropdown
+    id: backend
+    attributes:
+      label: Бэкенд трансляции
+      options:
+        - DXMT
+        - D3DMetal (GPTK)
+        - DXVK-macOS + MoltenVK
+        - WineD3D
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Использованные фиксы / winetricks / DLL overrides
+      placeholder: "vcrun2022, WINEDLLOVERRIDES=xaudio2_7=n,b, --preset performance"

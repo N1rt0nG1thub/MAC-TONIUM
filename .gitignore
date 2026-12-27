@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+build/
+dist/
+*.log
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+*.app/
+
+# IDEs
+.vscode/
+.idea/
+
+# MAC-TONIUM local runtime data
+.mac-tonium/

@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+# mac-tonium-run — Proton-compatible verb wrapper for macOS & Hackintosh.
+# Supports Valve Proton CLI verbs:
+#   mac-tonium-run waitforexitandrun <game.exe> [args...]
+#   mac-tonium-run run <game.exe> [args...]
+#   mac-tonium-run getcompatpath <unix_path>
+#   mac-tonium-run getnativepath <win_path>
+# Respects MACTONIUM_COMPAT_DATA_PATH / STEAM_COMPAT_DATA_PATH.
+
+set -euo pipefail
+
+VERB="${1:-}"
+if [[ -z "$VERB" ]]; then
+  echo "Usage: mac-tonium-run <waitforexitandrun|run|getcompatpath|getnativepath> <target> [args...]" >&2
+  exit 1
+fi
+shift
+
+COMPAT_PATH="${MACTONIUM_COMPAT_DATA_PATH:-${STEAM_COMPAT_DATA_PATH:-}}"
+PREFIX_NAME="${MACTONIUM_PREFIX:-default}"
+if [[ -n "$COMPAT_PATH" ]]; then
+  PREFIX_NAME="$(basename "$COMPAT_PATH")"
+fi
+
+run_cli() {
+  if command -v mac-tonium >/dev/null 2>&1; then
+    exec mac-tonium "$@"
+  fi
+  exec "${PYTHON_BIN:-python3}" -m mac_tonium "$@"
+}
+
+case "$VERB" in
+  waitforexitandrun)
+    TARGET="${1:?Missing executable path}"
+    shift
+    run_cli run "$TARGET" --prefix "$PREFIX_NAME" -- "$@"
+    ;;
+  run)
+    TARGET="${1:?Missing executable path}"
+    shift
+    run_cli run "$TARGET" --prefix "$PREFIX_NAME" --detach -- "$@"
+    ;;
+  getcompatpath)
+    TARGET="${1:?Missing unix path}"
+    run_cli prefix path "$PREFIX_NAME" --to-win "$TARGET"
+    ;;
+  getnativepath)
+    TARGET="${1:?Missing windows path}"
+    run_cli prefix path "$PREFIX_NAME" --to-unix "$TARGET"
+    ;;
+  *)
+    echo "Unknown Proton verb: $VERB" >&2
+    exit 2
+    ;;
+esac

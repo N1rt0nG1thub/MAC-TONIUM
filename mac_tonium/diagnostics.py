@@ -147,7 +147,7 @@ def format_report_markdown(report: Dict[str, Any]) -> str:
     sys_info = report.get("system", {})
     gpu = sys_info.get("primary_gpu") or {}
     lines = [
-        f"# {report.get('app', 'MAC-TONIUM')} Diagnostic Report v{report.get('version', '2.1.0')}",
+        f"# {report.get('app', 'MAC-TONIUM')} Diagnostic Report v{report.get('version', '2.2.0')}",
         "",
         "## Система",
         f"- **ОС:** {sys_info.get('os_name')} {sys_info.get('os_version')} ({sys_info.get('arch')})",

@@ -7,7 +7,7 @@
 **Proton-подобный слой совместимости и лаунчер для запуска Windows-игр на macOS (Apple Silicon / Intel) и Hackintosh**
 
 [![CI](https://github.com/N1rt0nG1thub/MAC-TONIUM/actions/workflows/ci.yml/badge.svg)](https://github.com/N1rt0nG1thub/MAC-TONIUM/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/release-v2.1.0-22d3ee)](https://github.com/N1rt0nG1thub/MAC-TONIUM/releases/tag/v2.1.0)
+[![Release](https://img.shields.io/badge/release-v2.2.0-22d3ee)](https://github.com/N1rt0nG1thub/MAC-TONIUM/releases/tag/v2.2.0)
 [![macOS](https://img.shields.io/badge/macOS-13%2B%20%7C%20Apple%20Silicon%20%26%20Intel-111827?logo=apple&logoColor=white)](https://github.com/N1rt0nG1thub/MAC-TONIUM)
 [![Hackintosh](https://img.shields.io/badge/Hackintosh-OpenCore%20Ready-f59e0b)](https://github.com/N1rt0nG1thub/MAC-TONIUM#-особенности-для-hackintosh)
 [![Python](https://img.shields.io/badge/Python-3.9%2B%20stdlib-3b82f6?logo=python&logoColor=white)](https://www.python.org/)
@@ -33,7 +33,7 @@
 - **Пресеты оптимизации и геймпады (`tuning.py`)**: `balanced`, `performance` (FSR + async shaders), `competitive` (low latency + HUD), `cinema` (60 FPS + макс. качество без FSR), `battery` (лимит 60 FPS), `hackintosh-stable` + профили `dualsense` (PS5), `xbox`, `switch`.
 - **Автосканер библиотек (`scanners.py`)**: парсит **Steam** (`libraryfolders.vdf`, `appmanifest_*.acf`), **Heroic** (`installed.json`) и локальные папки с автоподбором фиксов.
 - **Анализатор логов крашей (`diagnostics.py`)**: распознаёт отсутствие `vcruntime140` / `d3dcompiler_47`, ошибки `XAudio2`, `MoltenVK`, `DX12`, `AVX`, `VRAM` и античиты `EAC / BattlEye`, выдавая готовое решение + экспорт отчёта в `.md` / `.json`.
-- **Встроенная база фиксов (22 популярные игры)**: автоподстановка `WINEDLLOVERRIDES`, `winetricks`-подсказок, аргументов запуска и рекомендуемого бэкенда отдельно для macOS и Hackintosh.
+- **Встроенная база фиксов (73 игры)**: автоподстановка `WINEDLLOVERRIDES`, `winetricks`-подсказок, аргументов запуска и рекомендуемого бэкенда отдельно для macOS и Hackintosh.
 - **Локальный графический лаунчер (`mac-tonium gui`)**: тёмный интерфейс в стиле macOS (RU/EN) с режимом **Preview Mode** (работает даже при прямом открытии `index.html`).
 - **Генератор `.app`-бандлов (`mac-tonium bundle-app`)**: упаковывает сам лаунчер или любую Windows-игру `.exe` в кликабельный `*.app` для `/Applications` и Dock.
 
@@ -45,7 +45,7 @@
 Windows .exe / Windows Steam / Heroic / Epic
                      │
                      ▼
-   MAC-TONIUM v2.1.0 (CLI / GUI / mac-tonium-run)
+   MAC-TONIUM v2.2.0 (CLI / GUI / mac-tonium-run)
      ├── hardware.py     → macOS / Rosetta 2 / OpenCore / Kexts / GPU / Metal
      ├── gamedb.py       → База фиксов (Platinum/Gold/Silver/Bronze) + библиотека
      ├── scanners.py     → Автосканер Steam VDF / Heroic JSON / локальных папок
@@ -130,7 +130,7 @@ mac-tonium runtime install dxmt ~/Downloads/dxmt.tar.gz --sha256 <SHA256>
 mac-tonium runtime install dxvk ~/Downloads/dxvk-macos.tar.gz --sha256 <SHA256>
 ```
 
-### Полезные команды v2.1.0
+### Полезные команды v2.2.0
 
 ```bash
 mac-tonium doctor --mock apple-silicon          # Симуляция Apple M3 Max

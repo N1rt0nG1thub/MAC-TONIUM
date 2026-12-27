@@ -77,6 +77,15 @@ KNOWN_ANTICHEAT_PROFILES: Dict[str, Dict[str, object]] = {
             "Одиночная кампания работает стабильно через DXMT / DXVK.",
         ],
     },
+    "apex-legends": {
+        "name": "EasyAntiCheat",
+        "status": "blocked",
+        "offline_supported": False,
+        "summary": "EasyAntiCheat блокирует запуск онлайн-матчей Apex Legends под Wine/macOS.",
+        "recommendations": [
+            "Для игры на macOS используйте облачный гейминг (например, GeForce NOW) либо Windows.",
+        ],
+    },
 }
 
 

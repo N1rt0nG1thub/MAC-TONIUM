@@ -170,7 +170,7 @@ class PrefixAndGameTests(unittest.TestCase):
         assert fix is not None
         self.assertEqual(fix.id, "witcher-3")
         self.assertGreaterEqual(len(search_fixes("skyrim")), 1)
-        self.assertEqual(len(search_fixes("")), 22)
+        self.assertEqual(len(search_fixes("")), 73)
         sekiro_fix = match_game_fix(r"C:\Games\Sekiro\sekiro.exe")
         self.assertIsNotNone(sekiro_fix)
         assert sekiro_fix is not None
@@ -187,6 +187,18 @@ class PrefixAndGameTests(unittest.TestCase):
         self.assertIsNotNone(cs2_fix)
         assert cs2_fix is not None
         self.assertEqual(cs2_fix.id, "cs2")
+        for sample_exe, expected_id in [
+            (r"C:\Games\Teardown\teardown.exe", "teardown"),
+            (r"C:\Games\GMod\gmod.exe", "garrys-mod"),
+            (r"C:\Games\Apex\r5apex.exe", "apex-legends"),
+            (r"C:\Games\TF2\tf_win64.exe", "team-fortress-2"),
+            (r"C:\Games\POSTAL2\postal2.exe", "postal-2"),
+            (r"C:\Games\MadMax\madmax.exe", "mad-max"),
+        ]:
+            m = match_game_fix(sample_exe)
+            self.assertIsNotNone(m)
+            assert m is not None
+            self.assertEqual(m.id, expected_id)
 
         with tempfile.TemporaryDirectory() as tmp:
             paths = get_paths(tmp)
@@ -368,7 +380,7 @@ class V2TechnologyTests(unittest.TestCase):
             out_md = Path(tmp) / "report.md"
             export_diagnostic_report(out_md, mock_profile("hackintosh-amd"), {}, Config(), log_issues=issues)
             md_text = out_md.read_text(encoding="utf-8")
-            self.assertIn("Diagnostic Report v2.1.0", md_text)
+            self.assertIn("Diagnostic Report v2.2.0", md_text)
             self.assertIn("MISSING_VCRUN", md_text)
 
     def test_steam_compat_exporter(self) -> None:

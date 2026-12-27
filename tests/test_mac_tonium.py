@@ -169,6 +169,11 @@ class PrefixAndGameTests(unittest.TestCase):
         assert fix is not None
         self.assertEqual(fix.id, "witcher-3")
         self.assertGreaterEqual(len(search_fixes("skyrim")), 1)
+        self.assertEqual(len(search_fixes("")), 20)
+        sekiro_fix = match_game_fix(r"C:\Games\Sekiro\sekiro.exe")
+        self.assertIsNotNone(sekiro_fix)
+        assert sekiro_fix is not None
+        self.assertEqual(sekiro_fix.id, "sekiro")
 
         with tempfile.TemporaryDirectory() as tmp:
             paths = get_paths(tmp)
@@ -295,6 +300,10 @@ class V2TechnologyTests(unittest.TestCase):
         self.assertTrue(perf.fsr_enabled)
         bat = get_tuning_preset("battery")
         self.assertEqual(bat.fps_limit, 60)
+        cinema = get_tuning_preset("cinema")
+        self.assertEqual(cinema.fps_limit, 60)
+        self.assertFalse(cinema.fsr_enabled)
+        self.assertEqual(cinema.env["MVK_CONFIG_FAST_MATH_ENABLED"], "0")
         hack = get_tuning_preset("hackintosh-stable")
         self.assertTrue(hack.hackintosh_safe_override)
         ctrl = build_controller_env("dualsense")
@@ -346,7 +355,7 @@ class V2TechnologyTests(unittest.TestCase):
             out_md = Path(tmp) / "report.md"
             export_diagnostic_report(out_md, mock_profile("hackintosh-amd"), {}, Config(), log_issues=issues)
             md_text = out_md.read_text(encoding="utf-8")
-            self.assertIn("Diagnostic Report v2.0.0", md_text)
+            self.assertIn("Diagnostic Report v2.1.0", md_text)
             self.assertIn("MISSING_VCRUN", md_text)
 
     def test_steam_compat_exporter(self) -> None:

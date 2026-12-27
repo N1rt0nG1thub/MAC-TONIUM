@@ -6,7 +6,7 @@ from dataclasses import asdict, dataclass, field
 from typing import Dict, List, Optional
 
 
-VALID_PRESETS = ("balanced", "performance", "competitive", "battery", "hackintosh-stable")
+VALID_PRESETS = ("balanced", "performance", "competitive", "cinema", "battery", "hackintosh-stable")
 VALID_CONTROLLER_MODES = ("auto", "dualsense", "xbox", "switch", "disabled")
 
 
@@ -74,6 +74,21 @@ TUNING_PRESETS: Dict[str, TuningPreset] = {
             "DXVK_ASYNC": "1",
             "MVK_CONFIG_SYNCHRONOUS_QUEUE_SUBMITS": "0",
             "DXVK_CONFIG": "dxgi.syncInterval = 0; d3d9.presentInterval = 0",
+        },
+    ),
+    "cinema": TuningPreset(
+        id="cinema",
+        title="Кино / Качество (Cinema)",
+        description="Стабильные 60 FPS, отключённый FSR и максимальная чёткость на Retina / 4K экранах.",
+        fps_limit=60,
+        msync=True,
+        esync=True,
+        fsr_enabled=False,
+        async_shaders=True,
+        env={
+            "DXVK_FRAME_RATE": "60",
+            "DXMT_CONFIG": "d3d11.preferredMaxFrameRate=60;",
+            "MVK_CONFIG_FAST_MATH_ENABLED": "0",
         },
     ),
     "battery": TuningPreset(

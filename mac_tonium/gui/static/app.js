@@ -437,7 +437,7 @@ async function loadAllData() {
   } catch {
     state.demoMode = true;
     const key = state.selectedProfile === "live" ? "hackintosh-amd" : state.selectedProfile;
-    state.status = { version: "2.0.0", profile: DEMO_PROFILES[key] || DEMO_PROFILES["apple-silicon"], runtimes: DEMO_RUNTIMES, config: state.config };
+    state.status = { version: "2.1.0", profile: DEMO_PROFILES[key] || DEMO_PROFILES["apple-silicon"], runtimes: DEMO_RUNTIMES, config: state.config };
     state.shaders = [{ scope: "total", file_count: 14, size_mb: 84.3 }];
     if (!state.games.length) {
       state.games = [
@@ -703,7 +703,7 @@ $("exportReportBtn").addEventListener("click", async () => {
   let md = "";
   if (state.demoMode) {
     const p = state.status.profile;
-    md = `# MAC-TONIUM Diagnostic Report v2.0.0\n\n- OS: ${p.os_name} ${p.os_version} (${p.arch})\n- CPU: ${p.cpu_brand}\n- Hackintosh: ${p.is_hackintosh}\n- Backend: ${p.recommended_backend.toUpperCase()}\n`;
+    md = `# MAC-TONIUM Diagnostic Report v2.1.0\n\n- OS: ${p.os_name} ${p.os_version} (${p.arch})\n- CPU: ${p.cpu_brand}\n- Hackintosh: ${p.is_hackintosh}\n- Backend: ${p.recommended_backend.toUpperCase()}\n`;
   } else {
     const res = await apiFetch("/api/report", {
       method: "POST",

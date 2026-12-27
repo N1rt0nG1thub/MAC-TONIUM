@@ -7,7 +7,6 @@
 **Proton-подобный слой совместимости и лаунчер для запуска Windows-игр на macOS (Apple Silicon / Intel) и Hackintosh**
 
 [![CI](https://github.com/N1rt0nG1thub/MAC-TONIUM/actions/workflows/ci.yml/badge.svg)](https://github.com/N1rt0nG1thub/MAC-TONIUM/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/release-v2.1.0-22d3ee)](https://github.com/N1rt0nG1thub/MAC-TONIUM/releases/tag/v2.1.0)
 [![macOS](https://img.shields.io/badge/macOS-13%2B%20%7C%20Apple%20Silicon%20%26%20Intel-111827?logo=apple&logoColor=white)](https://github.com/N1rt0nG1thub/MAC-TONIUM)
 [![Hackintosh](https://img.shields.io/badge/Hackintosh-OpenCore%20Ready-f59e0b)](https://github.com/N1rt0nG1thub/MAC-TONIUM#-особенности-для-hackintosh)
 [![Python](https://img.shields.io/badge/Python-3.9%2B%20stdlib-3b82f6?logo=python&logoColor=white)](https://www.python.org/)

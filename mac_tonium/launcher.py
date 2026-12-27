@@ -10,6 +10,7 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Dict, List, Optional
 
+from .anticheat import AntiCheatReport, check_game_anticheat
 from .backends import BackendPlan, build_launch_env
 from .config import Config, Paths, get_paths, load_config
 from .gamedb import GameFix, LibraryGame, find_game, match_game_fix
@@ -37,6 +38,7 @@ class LaunchPlan:
     winetricks_hints: List[str] = field(default_factory=list)
     notes: List[str] = field(default_factory=list)
     warnings: List[str] = field(default_factory=list)
+    anticheat: Optional[Dict[str, object]] = None
 
     def to_dict(self) -> Dict[str, object]:
         return asdict(self)
@@ -121,6 +123,10 @@ def prepare_launch(
             "Wine не обнаружен. Установите: brew install --cask --no-quarantine gcenx/wine/wine-crossover"
         )
 
+    ac_report: AntiCheatReport = check_game_anticheat(exe_path, fix_id=fix.id if fix else None)
+    if ac_report.status in ("blocked", "partial"):
+        warnings.append(f"Античит ({ac_report.anti_cheat}): {ac_report.summary}")
+
     command = [wine_binary, exe_path] + game_args
     env_exports = " ".join(f"{k}={shlex.quote(v)}" for k, v in sorted(plan.env.items()))
     cmd_part = " ".join(shlex.quote(part) for part in command)
@@ -142,6 +148,7 @@ def prepare_launch(
         winetricks_hints=list(fix.winetricks) if fix else [],
         notes=plan.notes,
         warnings=warnings,
+        anticheat=ac_report.to_dict(),
     )
 
 

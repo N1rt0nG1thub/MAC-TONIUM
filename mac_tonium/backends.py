@@ -249,6 +249,7 @@ def build_launch_env(
         env["MVK_CONFIG_USE_METAL_ARGUMENT_BUFFERS"] = "1"
         env["MVK_CONFIG_FAST_MATH_ENABLED"] = "1"
         env["MVK_CONFIG_RESUME_LOST_DEVICE"] = "1"
+        env.setdefault("MVK_CONFIG_SYNCHRONOUS_QUEUE_SUBMITS", "0")
         for dll in ("d3d9", "d3d10core", "d3d11", "dxgi"):
             dll_overrides[dll] = "n,b"
         if runtimes.get("dxvk") and runtimes["dxvk"].path:

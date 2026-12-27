@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import List, Optional
 
 from . import __app_name__, __description__, __version__
+from .anticheat import check_game_anticheat
 from .bundler import create_game_app_bundle, create_launcher_app_bundle
 from .config import Config, VALID_BACKENDS, VALID_WIN_VERSIONS, get_paths, load_config, save_config
 from .diagnostics import analyze_log_file, export_diagnostic_report
@@ -95,6 +96,52 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
         print("\n--- Предупреждения ---")
         for warn in profile.warnings:
             print(f"  ! {warn}")
+    return 0
+
+
+def _cmd_check_game(args: argparse.Namespace) -> int:
+    from .gamedb import find_game, match_game_fix
+
+    paths = get_paths()
+    config = load_config(paths)
+    profile = detect_system(mock=args.mock)
+    game = find_game(args.target, paths)
+    exe_path = game.exe_path if game else args.target
+    title = game.title if game else args.target
+    fix = match_game_fix(exe_path, title=title)
+    ac = check_game_anticheat(exe_path, fix_id=fix.id if fix else None)
+
+    backend = (
+        (fix.hackintosh_backend if profile.is_hackintosh else fix.recommended_backend)
+        if fix
+        else profile.recommended_backend
+    )
+    winetricks = list(fix.winetricks) if fix else []
+    payload = {
+        "target": args.target,
+        "matched_fix": fix.id if fix else None,
+        "rating": fix.rating if fix else "unknown",
+        "recommended_backend": backend,
+        "winetricks": winetricks,
+        "winetricks_command": f"winetricks {' '.join(winetricks)}" if winetricks else None,
+        "launch_args": list(fix.launch_args) if fix else [],
+        "anticheat": ac.to_dict(),
+    }
+    if args.json:
+        _print_json(payload)
+        return 0
+
+    print(f"=== Проверка совместимости: {title} ===")
+    print(f"Профиль:       {fix.id if fix else 'не найден'} (рейтинг: {payload['rating']})")
+    print(f"Бэкенд:        {backend.upper()} ({profile.platform_kind})")
+    if winetricks:
+        print(f"Зависимости:   winetricks {' '.join(winetricks)}")
+    if fix and fix.launch_args:
+        print(f"Аргументы:     {' '.join(fix.launch_args)}")
+    print(f"Античит:       {ac.anti_cheat or 'не обнаружен'} [{ac.status.upper()}]")
+    print(f"Статус:        {ac.summary}")
+    for rec in ac.recommendations:
+        print(f"  • {rec}")
     return 0
 
 
@@ -557,6 +604,13 @@ def build_parser() -> argparse.ArgumentParser:
     p_stm = sub.add_parser("steam-compat", help="Экспортировать MAC-TONIUM в Steam compatibilitytools.d")
     p_stm.add_argument("-o", "--output", help="Кастомный путь вывода")
     p_stm.set_defaults(func=_cmd_steam_compat)
+
+    # check-game
+    p_cg = sub.add_parser("check-game", help="Проверить игру на античит, бэкенд и зависимости")
+    p_cg.add_argument("target", help="ID игры, название или путь к .exe / папке")
+    p_cg.add_argument("--mock", help="Симуляция платформы")
+    p_cg.add_argument("--json", action="store_true")
+    p_cg.set_defaults(func=_cmd_check_game)
 
     # presets
     p_pr = sub.add_parser("presets", help="Показать пресеты производительности")

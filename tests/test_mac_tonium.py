@@ -11,6 +11,7 @@ import zipfile
 from contextlib import redirect_stdout
 from pathlib import Path
 
+from mac_tonium.anticheat import check_game_anticheat, scan_game_dir_for_anticheat
 from mac_tonium.backends import (
     build_launch_env,
     format_dll_overrides,
@@ -376,6 +377,34 @@ class V2TechnologyTests(unittest.TestCase):
             self.assertTrue((out / "compatibilitytool.vdf").exists())
             self.assertTrue((out / "toolmanifest.vdf").exists())
             self.assertTrue((out / "proton").exists())
+
+    def test_anticheat_detection_and_check_game_cli(self) -> None:
+        fn = check_game_anticheat(r"C:\Games\Fortnite\FortniteClient-Win64-Shipping.exe", fix_id="fortnite")
+        self.assertEqual(fn.status, "blocked")
+        self.assertFalse(fn.offline_supported)
+
+        rust = check_game_anticheat(r"C:\Games\Rust\RustClient.exe", fix_id="rust")
+        self.assertEqual(rust.status, "partial")
+        self.assertTrue(rust.offline_supported)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            game_dir = Path(tmp) / "SomeGame"
+            eac_dir = game_dir / "EasyAntiCheat"
+            eac_dir.mkdir(parents=True)
+            (eac_dir / "EasyAntiCheat_EOS.exe").write_bytes(b"MZ")
+            hits = scan_game_dir_for_anticheat(game_dir)
+            self.assertTrue(any(h[1].startswith("EasyAntiCheat") for h in hits))
+            rep = check_game_anticheat(str(game_dir))
+            self.assertEqual(rep.status, "blocked")
+
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            rc = cli_main(["check-game", "cs2", "--mock", "apple-silicon", "--json"])
+        self.assertEqual(rc, 0)
+        data = json.loads(buf.getvalue())
+        self.assertEqual(data["matched_fix"], "cs2")
+        self.assertEqual(data["recommended_backend"], "dxmt")
+        self.assertEqual(data["anticheat"]["status"], "partial")
 
 
 if __name__ == "__main__":

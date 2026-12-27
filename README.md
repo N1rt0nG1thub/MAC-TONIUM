@@ -143,6 +143,7 @@ mac-tonium shaders list                         # Размер шейдерно�
 mac-tonium shaders clear --game witcher-3       # Очистка кэша игры
 mac-tonium analyze ~/Library/Logs/MAC-TONIUM/game.log
 mac-tonium games fixes skyrim                   # Поиск по базе фиксов
+mac-tonium check-game cs2                       # Проверка античита, бэкенда и winetricks
 mac-tonium steam-compat                         # Экспорт в compatibilitytools.d
 ```
 

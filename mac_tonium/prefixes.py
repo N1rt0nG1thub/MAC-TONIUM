@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import shutil
 import time
@@ -10,7 +11,7 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from .config import Paths, VALID_WIN_VERSIONS, get_paths
+from .config import Config, Paths, VALID_WIN_VERSIONS, get_paths
 
 
 META_FILENAME = "mac-tonium-prefix.json"
@@ -118,20 +119,6 @@ def create_prefix(
     if prefix_dir.exists() and overwrite:
         shutil.rmtree(prefix_dir)
 
-    # Create standard Wine drive_c layout so path resolvers & bundlers work immediately
-    (prefix_dir / "drive_c" / "Program Files").mkdir(parents=True, exist_ok=True)
-    (prefix_dir / "drive_c" / "Program Files (x86)").mkdir(parents=True, exist_ok=True)
-    (prefix_dir / "drive_c" / "windows" / "system32").mkdir(parents=True, exist_ok=True)
-    (prefix_dir / "drive_c" / "users" / "crossover" / "Documents").mkdir(parents=True, exist_ok=True)
-    (prefix_dir / "dosdevices").mkdir(parents=True, exist_ok=True)
-
-    # Save default macOS registry patch for wineboot application
-    reg_file = prefix_dir / "mac-tonium-defaults.reg"
-    reg_file.write_text(
-        build_mac_registry_patch(win_version=win_version, retina_mode=retina_mode),
-        encoding="utf-8",
-    )
-
     info = PrefixInfo(
         name=safe_name,
         path=str(prefix_dir),
@@ -142,8 +129,40 @@ def create_prefix(
         msync=msync,
         notes=notes,
     )
-    save_prefix_meta(info)
+    initialize_layout(info)
     return info
+
+
+def initialize_layout(info: PrefixInfo) -> None:
+    """Only used for a new managed prefix. Let Wine create dosdevices and its links."""
+    prefix = Path(info.path)
+    prefix.mkdir(parents=True, exist_ok=False)
+    for relative in ("Program Files", "Program Files (x86)", "windows/system32"):
+        (prefix / "drive_c" / relative).mkdir(parents=True, exist_ok=True)
+    (prefix / "mac-tonium-defaults.reg").write_text(
+        build_mac_registry_patch(info.win_version, info.retina_mode), encoding="utf-8",
+    )
+    save_prefix_meta(info)
+
+
+def plan_prefix(name: str, paths: Paths, config: Config, compat_path: Optional[str] = None) -> PrefixInfo:
+    """Resolve a named bottle or a Proton compatdata/pfx directory without writing."""
+    if compat_path:
+        base = Path(compat_path).expanduser().absolute()
+        root = base / "pfx"
+        name = base.name or "compat"
+    else:
+        name = sanitize_prefix_name(name)
+        root = get_prefix_dir(name, paths)
+    existing = _read_prefix(root)
+    if existing is not None:
+        return existing
+    return PrefixInfo(name=name, path=str(root), win_version=config.default_win_version,
+                      retina_mode=config.retina_mode, esync=config.esync, msync=config.msync)
+
+
+def compat_data_path() -> Optional[str]:
+    return os.environ.get("MACTONIUM_COMPAT_DATA_PATH") or os.environ.get("STEAM_COMPAT_DATA_PATH")
 
 
 def save_prefix_meta(info: PrefixInfo) -> Path:
@@ -157,14 +176,19 @@ def save_prefix_meta(info: PrefixInfo) -> Path:
 
 
 def get_prefix(name: str, paths: Optional[Paths] = None) -> Optional[PrefixInfo]:
-    prefix_dir = get_prefix_dir(name, paths)
+    return _read_prefix(get_prefix_dir(name, paths))
+
+
+def _read_prefix(prefix_dir: Path) -> Optional[PrefixInfo]:
     meta_path = prefix_dir / META_FILENAME
     if not meta_path.exists():
         return None
     try:
         raw = json.loads(meta_path.read_text(encoding="utf-8"))
+        # Bottles can be moved. The directory being opened is authoritative.
+        raw["path"] = str(prefix_dir)
         return PrefixInfo.from_dict(raw)
-    except (OSError, json.JSONDecodeError):
+    except (OSError, ValueError, TypeError):
         return None
 
 
@@ -183,15 +207,7 @@ def list_prefixes(paths: Optional[Paths] = None) -> List[PrefixInfo]:
     for entry in sorted(paths.prefixes_dir.iterdir()):
         if not entry.is_dir():
             continue
-        meta_path = entry / META_FILENAME
-        if meta_path.exists():
-            try:
-                raw = json.loads(meta_path.read_text(encoding="utf-8"))
-                items.append(PrefixInfo.from_dict(raw))
-                continue
-            except (OSError, json.JSONDecodeError):
-                pass
-        items.append(PrefixInfo(name=entry.name, path=str(entry)))
+        items.append(_read_prefix(entry) or PrefixInfo(name=entry.name, path=str(entry)))
     return items
 
 
@@ -244,6 +260,8 @@ def win_to_unix_path(win_path: str, prefix_path: Path) -> Path:
         rest = norm[2:].lstrip("/")
         if drive == "c":
             return prefix_dir_join(prefix_path / "drive_c", rest)
+        if drive == "z" and not (prefix_path / "dosdevices" / "z:").exists():
+            return prefix_dir_join(Path("/"), rest)
         return prefix_dir_join(prefix_path / "dosdevices" / f"{drive}:", rest)
     return Path(norm)
 

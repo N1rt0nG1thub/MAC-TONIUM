@@ -29,10 +29,13 @@ def get_shader_cache_root(paths: Optional[Paths] = None) -> Path:
     return paths.cache_dir / "shaders"
 
 
-def get_game_shader_cache_dir(game_id: str, paths: Optional[Paths] = None) -> Path:
+def get_game_shader_cache_dir(game_id: str, paths: Optional[Paths] = None, create: bool = True) -> Path:
     safe = "".join(c if c.isalnum() or c in "-_." else "_" for c in (game_id or "global"))[:64]
+    if safe in (".", ".."):
+        raise ValueError("Некорректное имя кэша.")
     target = get_shader_cache_root(paths) / safe
-    target.mkdir(parents=True, exist_ok=True)
+    if create:
+        target.mkdir(parents=True, exist_ok=True)
     return target
 
 
@@ -41,6 +44,7 @@ def build_shader_cache_env(
     backend: str,
     paths: Optional[Paths] = None,
     enabled: bool = True,
+    create: bool = True,
 ) -> Dict[str, str]:
     """Return DXVK/DXMT/Metal shader cache environment variables for a game."""
     if not enabled:
@@ -48,7 +52,7 @@ def build_shader_cache_env(
             "DXVK_STATE_CACHE": "0",
             "DXMT_SHADER_CACHE": "0",
         }
-    cache_dir = get_game_shader_cache_dir(game_id, paths)
+    cache_dir = get_game_shader_cache_dir(game_id, paths, create=create)
     env: Dict[str, str] = {
         "MACTONIUM_SHADER_CACHE_DIR": str(cache_dir),
     }
@@ -98,11 +102,7 @@ def inspect_shader_caches(paths: Optional[Paths] = None) -> List[ShaderCacheStat
 def clear_shader_cache(game_id: Optional[str] = None, paths: Optional[Paths] = None) -> int:
     """Delete cached shaders for a specific game or all games; returns removed file count."""
     root = get_shader_cache_root(paths)
-    target = (
-        root / "".join(c if c.isalnum() or c in "-_." else "_" for c in game_id)[:64]
-        if game_id
-        else root
-    )
+    target = get_game_shader_cache_dir(game_id, paths, create=False) if game_id else root
     if not target.exists():
         return 0
     removed = _measure_dir(target, game_id or "total").file_count

@@ -16,13 +16,12 @@ if [[ -z "$VERB" ]]; then
 fi
 shift
 
-COMPAT_PATH="${MACTONIUM_COMPAT_DATA_PATH:-${STEAM_COMPAT_DATA_PATH:-}}"
 PREFIX_NAME="${MACTONIUM_PREFIX:-default}"
-if [[ -n "$COMPAT_PATH" ]]; then
-  PREFIX_NAME="$(basename "$COMPAT_PATH")"
-fi
 
 run_cli() {
+  if [[ -x "$(dirname "$0")/mac-tonium" ]]; then
+    exec "$(dirname "$0")/mac-tonium" "$@"
+  fi
   if command -v mac-tonium >/dev/null 2>&1; then
     exec mac-tonium "$@"
   fi
@@ -33,20 +32,20 @@ case "$VERB" in
   waitforexitandrun)
     TARGET="${1:?Missing executable path}"
     shift
-    run_cli run "$TARGET" --prefix "$PREFIX_NAME" -- "$@"
+    run_cli run "$TARGET" -- "$@"
     ;;
   run)
     TARGET="${1:?Missing executable path}"
     shift
-    run_cli run "$TARGET" --prefix "$PREFIX_NAME" --detach -- "$@"
+    run_cli run "$TARGET" --detach -- "$@"
     ;;
   getcompatpath)
     TARGET="${1:?Missing unix path}"
-    run_cli prefix path "$PREFIX_NAME" --to-win "$TARGET"
+    run_cli prefix path "$PREFIX_NAME" --compat --to-win "$TARGET"
     ;;
   getnativepath)
     TARGET="${1:?Missing windows path}"
-    run_cli prefix path "$PREFIX_NAME" --to-unix "$TARGET"
+    run_cli prefix path "$PREFIX_NAME" --compat --to-unix "$TARGET"
     ;;
   *)
     echo "Unknown Proton verb: $VERB" >&2

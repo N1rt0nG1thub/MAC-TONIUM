@@ -36,7 +36,7 @@ def export_steam_compat_tool(output_dir: Optional[Path | str] = None) -> Path:
         "  }\n"
         "}\n"
     )
-    (target / "compatibilitytool.vdf").write_text(compat_vdf, encoding="utf-8", newline="\n")
+    (target / "compatibilitytool.vdf").write_bytes(compat_vdf.encode("utf-8"))
 
     manifest_vdf = (
         '"manifest"\n'
@@ -48,7 +48,7 @@ def export_steam_compat_tool(output_dir: Optional[Path | str] = None) -> Path:
         '  "compatmanager_layer_name" "mac-tonium"\n'
         "}\n"
     )
-    (target / "toolmanifest.vdf").write_text(manifest_vdf, encoding="utf-8", newline="\n")
+    (target / "toolmanifest.vdf").write_bytes(manifest_vdf.encode("utf-8"))
 
     proton_script = (
         "#!/usr/bin/env bash\n"
@@ -58,10 +58,18 @@ def export_steam_compat_tool(output_dir: Optional[Path | str] = None) -> Path:
         'if command -v mac-tonium-run >/dev/null 2>&1; then\n'
         '  exec mac-tonium-run "$@"\n'
         "fi\n"
-        'exec python3 -m mac_tonium run "${2:-}" -- "${@:3}"\n'
+        'prefix="${MACTONIUM_PREFIX:-default}"\n'
+        'target="${2:?Missing target}"\n'
+        'case "${1:-}" in\n'
+        '  run) exec python3 -m mac_tonium run "$target" --detach -- "${@:3}" ;;\n'
+        '  waitforexitandrun) exec python3 -m mac_tonium run "$target" -- "${@:3}" ;;\n'
+        '  getnativepath) exec python3 -m mac_tonium prefix path "$prefix" --compat --to-unix "$target" ;;\n'
+        '  getcompatpath) exec python3 -m mac_tonium prefix path "$prefix" --compat --to-win "$target" ;;\n'
+        '  *) echo "Unknown Proton verb" >&2; exit 2 ;;\n'
+        'esac\n'
     )
     proton_path = target / "proton"
-    proton_path.write_text(proton_script, encoding="utf-8", newline="\n")
+    proton_path.write_bytes(proton_script.encode("utf-8"))
     try:
         proton_path.chmod(proton_path.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
     except OSError:

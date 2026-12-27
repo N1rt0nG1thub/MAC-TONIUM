@@ -48,6 +48,9 @@ class LibraryGame:
     rating: str = "unknown"
     fix_id: Optional[str] = None
     notes: str = ""
+    steam_app_id: Optional[str] = None
+    steam_exe: Optional[str] = None
+    wine_path: Optional[str] = None
 
     def to_dict(self) -> Dict[str, Any]:
         return asdict(self)
@@ -66,11 +69,11 @@ BUILTIN_FIXES: List[GameFix] = [
         exe_patterns=["cyberpunk2077.exe"],
         rating="gold",
         recommended_backend="d3dmetal",
-        hackintosh_backend="dxmt",
+        hackintosh_backend="wine",
         prefer_dx12=True,
         winetricks=["vcrun2022"],
         launch_args=["--launcher-skip"],
-        notes="На Apple Silicon используйте D3DMetal (DX12). На AMD Hackintosh — DXMT с Metal 3.",
+        notes="Для DirectX 12 требуется совместимая сборка Wine с D3DMetal на Apple Silicon. DXMT для DX11 здесь не подходит.",
     ),
     GameFix(
         id="elden-ring",
@@ -78,10 +81,10 @@ BUILTIN_FIXES: List[GameFix] = [
         exe_patterns=["eldenring.exe"],
         rating="gold",
         recommended_backend="d3dmetal",
-        hackintosh_backend="dxvk",
+        hackintosh_backend="wine",
         prefer_dx12=True,
         winetricks=["vcrun2022"],
-        notes="Античит EasyAntiCheat требует оффлайн-режима. На Apple Silicon работает плавно через D3DMetal.",
+        notes="Античит EasyAntiCheat требует оффлайн-режима. Для DirectX 12 на Apple Silicon нужен D3DMetal.",
     ),
     GameFix(
         id="witcher-3",
@@ -153,7 +156,7 @@ BUILTIN_FIXES: List[GameFix] = [
         exe_patterns=["rdr2.exe"],
         rating="silver",
         recommended_backend="d3dmetal",
-        hackintosh_backend="dxvk",
+        hackintosh_backend="wine",
         prefer_dx12=True,
         winetricks=["vcrun2022"],
         notes="На Apple Silicon — D3DMetal (DX12). Требуется macOS 14+ и минимум 16 ГБ RAM.",
@@ -220,7 +223,7 @@ BUILTIN_FIXES: List[GameFix] = [
         exe_patterns=["diablo iv.exe"],
         rating="gold",
         recommended_backend="d3dmetal",
-        hackintosh_backend="dxvk",
+        hackintosh_backend="wine",
         prefer_dx12=True,
         winetricks=["vcrun2022"],
         notes="На Apple Silicon используйте D3DMetal (DX12). Рекомендуется 16+ ГБ RAM и пресет balanced.",
@@ -231,7 +234,7 @@ BUILTIN_FIXES: List[GameFix] = [
         exe_patterns=["starfield.exe"],
         rating="silver",
         recommended_backend="d3dmetal",
-        hackintosh_backend="dxvk",
+        hackintosh_backend="wine",
         prefer_dx12=True,
         winetricks=["vcrun2022"],
         notes="Требуется macOS 14+ и D3DMetal на Apple Silicon. На Hackintosh возможны ограничения DX12.",
@@ -242,7 +245,7 @@ BUILTIN_FIXES: List[GameFix] = [
         exe_patterns=["hogwartslegacy.exe"],
         rating="gold",
         recommended_backend="d3dmetal",
-        hackintosh_backend="dxmt",
+        hackintosh_backend="wine",
         prefer_dx12=True,
         winetricks=["vcrun2022"],
         notes="Стабильно работает с D3DMetal (M-серия) и пресетом performance для сглаживания статтеров.",
@@ -272,7 +275,7 @@ BUILTIN_FIXES: List[GameFix] = [
         exe_patterns=["fortniteclient-win64-shipping.exe", "fortnite.exe"],
         rating="bronze",
         recommended_backend="d3dmetal",
-        hackintosh_backend="dxvk",
+        hackintosh_backend="wine",
         prefer_dx12=True,
         winetricks=["vcrun2022"],
         launch_args=["-nohmd", "-nosplash"],
@@ -344,7 +347,7 @@ BUILTIN_FIXES: List[GameFix] = [
         exe_patterns=["wherewindsmeet.exe"],
         rating="silver",
         recommended_backend="d3dmetal",
-        hackintosh_backend="dxvk",
+        hackintosh_backend="wine",
         prefer_dx12=True,
         winetricks=["vcrun2022"],
         notes="На Apple Silicon рекомендуется D3DMetal (DX12); проверьте ограничения античита.",
@@ -394,7 +397,7 @@ BUILTIN_FIXES: List[GameFix] = [
         exe_patterns=["aion2.exe"],
         rating="bronze",
         recommended_backend="d3dmetal",
-        hackintosh_backend="dxvk",
+        hackintosh_backend="wine",
         prefer_dx12=True,
         winetricks=["vcrun2022"],
         notes="MMORPG на UE5: возможны ограничения античита и требования к D3DMetal (macOS 14+).",
@@ -425,7 +428,7 @@ BUILTIN_FIXES: List[GameFix] = [
         exe_patterns=["once_human.exe", "oncehuman.exe"],
         rating="silver",
         recommended_backend="d3dmetal",
-        hackintosh_backend="dxvk",
+        hackintosh_backend="wine",
         prefer_dx12=True,
         winetricks=["vcrun2022"],
         notes="На Apple Silicon используйте D3DMetal; возможны ограничения античита в онлайне.",
@@ -786,16 +789,38 @@ BUILTIN_FIXES: List[GameFix] = [
 
 
 def match_game_fix(exe_path_or_name: str, title: Optional[str] = None) -> Optional[GameFix]:
-    """Match an executable filename or title against the built-in fixes database."""
-    target = Path(exe_path_or_name.replace("\\", "/")).name.lower()
-    title_low = (title or "").strip().lower()
-    for fix in BUILTIN_FIXES:
-        for pat in fix.exe_patterns:
-            if target == pat.lower() or pat.lower() in target:
-                return fix
-        if title_low and (fix.id == title_low or fix.title.lower() in title_low or title_low in fix.title.lower()):
-            return fix
+    """An exact filename beats a title. Never apply a fix to an arbitrary substring."""
+    target = Path(exe_path_or_name.replace("\\", "/")).name.casefold()
+    if target in _BY_EXE:
+        return _BY_EXE[target]
+    for name in (title, target):
+        key = (name or "").strip().casefold()
+        if key in _BY_TITLE:
+            return _BY_TITLE[key]
+        if key in _ALIASES:
+            return _BY_TITLE[_ALIASES[key]]
     return None
+
+
+# Only unambiguous aliases. In particular, the stem of steam.exe must not
+# match a game's "Steam Edition" subtitle.
+_ALIASES = {
+    "skyrim": "skyrim-se", "skyrim se": "skyrim-se", "the witcher 3": "witcher-3",
+    "witcher 3": "witcher-3", "cs 2": "cs2", "gta v": "gta-v", "gta 5": "gta-v",
+}
+_BY_EXE = {exe.casefold(): f for f in BUILTIN_FIXES for exe in f.exe_patterns}
+_BY_TITLE = {key.casefold(): f for f in BUILTIN_FIXES for key in (f.id, f.title)}
+
+
+def is_windows_path(value: str) -> bool:
+    return bool(re.match(r"^[a-zA-Z]:[\\/]", value)) and not Path(value).is_absolute()
+
+
+def normalize_target(value: str) -> str:
+    """Keep Wine drive names intact and resolve host paths before changing cwd."""
+    if is_windows_path(value) or value.startswith("\\\\"):
+        return value
+    return str(Path(value).expanduser().absolute())
 
 
 def search_fixes(query: str = "") -> List[GameFix]:
@@ -842,6 +867,9 @@ def add_game(
     launch_args: Optional[List[str]] = None,
     notes: str = "",
     paths: Optional[Paths] = None,
+    steam_app_id: Optional[str] = None,
+    steam_exe: Optional[str] = None,
+    wine_path: Optional[str] = None,
 ) -> LibraryGame:
     """Register a Windows game in the local MAC-TONIUM library and auto-apply DB fix."""
     games = load_library(paths)
@@ -852,7 +880,7 @@ def add_game(
     entry = LibraryGame(
         id=game_id,
         title=title.strip(),
-        exe_path=exe_path.strip(),
+        exe_path=normalize_target(exe_path.strip()),
         prefix=prefix,
         backend=backend,
         launch_args=list(launch_args or (fix.launch_args if fix else [])),
@@ -861,6 +889,9 @@ def add_game(
         rating=fix.rating if fix else "unknown",
         fix_id=fix.id if fix else None,
         notes=notes or (fix.notes if fix else ""),
+        steam_app_id=steam_app_id,
+        steam_exe=steam_exe,
+        wine_path=str(Path(wine_path).expanduser().absolute()) if wine_path else None,
     )
     games.append(entry)
     save_library(games, paths)

@@ -4,6 +4,11 @@ from __future__ import annotations
 
 import json
 import mimetypes
+import secrets
+import shlex
+import subprocess
+import threading
+import time
 import webbrowser
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -16,7 +21,7 @@ from ..config import Config, get_paths, load_config, save_config
 from ..diagnostics import analyze_log_text, build_diagnostic_report, format_report_markdown
 from ..gamedb import BUILTIN_FIXES, add_game, load_library, remove_game, search_fixes
 from ..hardware import detect_system
-from ..launcher import prepare_launch
+from ..launcher import LaunchPlan, execute_launch, prepare_launch
 from ..prefixes import clone_prefix, create_prefix, delete_prefix, list_prefixes, prefix_size_mb
 from ..runtimes import RUNTIME_MANIFEST, discover_runtimes
 from ..scanners import import_discovered_games, scan_folder, scan_heroic_library, scan_steam_library
@@ -30,9 +35,13 @@ STATIC_DIR = Path(__file__).resolve().parent / "static"
 class MacToniumAPI:
     """Reusable request dispatcher for tests and HTTP server."""
 
-    def __init__(self, mock: Optional[str] = None, base_dir: Optional[Path] = None) -> None:
+    def __init__(self, mock: Optional[str] = None, base_dir: Optional[Path] = None,
+                 allow_launch: bool = False) -> None:
         self.mock = mock
         self.base_dir = base_dir
+        self.allow_launch = allow_launch and not mock
+        self._plans: Dict[str, tuple[float, LaunchPlan]] = {}
+        self._plan_lock = threading.Lock()
 
     def _paths(self):
         return get_paths(self.base_dir)
@@ -141,12 +150,33 @@ class MacToniumAPI:
                 target=target,
                 prefix_name=payload.get("prefix") or None,
                 backend=payload.get("backend") or None,
+                extra_args=shlex.split(str(payload.get("args") or "")),
                 paths=paths,
                 config=config,
                 profile=profile,
                 preset=payload.get("preset") or None,
             )
-            return 200, {"plan": plan.to_dict()}
+            # Only a local, live UI can start a previously displayed plan. The
+            # execute endpoint never accepts a client-provided command or env.
+            plan_id = None
+            if self.allow_launch and profile.is_macos and not plan.mock and not plan.errors:
+                plan_id = secrets.token_urlsafe(24)
+                with self._plan_lock:
+                    if len(self._plans) >= 32:
+                        self._plans.pop(next(iter(self._plans)))
+                    self._plans[plan_id] = (time.monotonic() + 300, plan)
+            return 200, {"plan": plan.to_dict(), "plan_id": plan_id}
+
+        if path == "/api/launch/run":
+            if not self.allow_launch:
+                return 403, {"error": "Для запуска нужен локальный сервер macOS без --mock."}
+            with self._plan_lock:
+                saved = self._plans.pop(str(payload.get("plan_id", "")), None)
+            if not saved or saved[0] < time.monotonic():
+                return 409, {"error": "Обновите план запуска."}
+            plan = saved[1]
+            execute_launch(plan, wait=False)
+            return 202, {"title": plan.title, "log_file": plan.log_file}
 
         if path == "/api/analyze":
             log_text = str(payload.get("log_text", ""))
@@ -158,13 +188,13 @@ class MacToniumAPI:
             folder = payload.get("path")
             found = []
             if source in ("all", "steam"):
-                found.extend(scan_steam_library(Path(folder) if folder and source == "steam" else None))
+                found.extend(scan_steam_library(Path(folder) if folder and source == "steam" else None, paths))
             if source in ("all", "heroic"):
                 found.extend(scan_heroic_library(Path(folder) if folder and source == "heroic" else None))
             if source == "folder" and folder:
                 found.extend(scan_folder(folder))
             imported = (
-                import_discovered_games(found, prefix=str(payload.get("prefix", config.default_prefix)), paths=paths)
+                import_discovered_games(found, prefix=payload.get("prefix") or None, paths=paths)
                 if payload.get("import")
                 else []
             )
@@ -205,6 +235,16 @@ class MacToniumAPI:
 
 def _make_handler(api: MacToniumAPI):
     class Handler(BaseHTTPRequestHandler):
+        def _local_request(self, require_origin: bool = False) -> bool:
+            host = self.headers.get("Host")
+            port = self.server.server_port
+            origin = self.headers.get("Origin")
+            if api.allow_launch and host not in (f"127.0.0.1:{port}", f"localhost:{port}"):
+                return False
+            if require_origin or origin:
+                return origin == f"http://{host}"
+            return True
+
         def log_message(self, format: str, *args: object) -> None:  # noqa: A002
             return
 
@@ -244,12 +284,17 @@ def _make_handler(api: MacToniumAPI):
                 ctype = "image/svg+xml"
             raw = target.read_bytes()
             self.send_response(200)
+            self.send_header("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'")
+            self.send_header("X-Content-Type-Options", "nosniff")
             self.send_header("Content-Type", ctype or "application/octet-stream")
             self.send_header("Content-Length", str(len(raw)))
             self.end_headers()
             self.wfile.write(raw)
 
         def do_GET(self) -> None:  # noqa: N802
+            if not self._local_request():
+                self.send_error(HTTPStatus.FORBIDDEN)
+                return
             parsed = urlparse(self.path)
             if parsed.path.startswith("/api/"):
                 try:
@@ -262,16 +307,23 @@ def _make_handler(api: MacToniumAPI):
 
         def do_POST(self) -> None:  # noqa: N802
             parsed = urlparse(self.path)
+            if (not self._local_request(require_origin=parsed.path == "/api/launch/run")
+                    or self.headers.get_content_type() != "application/json"):
+                self._send_json(403, {"error": "Expected a same-origin JSON request."})
+                return
             if not parsed.path.startswith("/api/"):
                 self.send_error(HTTPStatus.NOT_FOUND)
                 return
             try:
                 code, data = api.handle_post(parsed.path, self._read_json_body())
-            except (ValueError, FileNotFoundError, FileExistsError) as exc:
+            except (ValueError, OSError, subprocess.CalledProcessError) as exc:
                 code, data = 400, {"error": str(exc)}
             self._send_json(code, data)
 
         def do_DELETE(self) -> None:  # noqa: N802
+            if not self._local_request():
+                self.send_error(HTTPStatus.FORBIDDEN)
+                return
             parsed = urlparse(self.path)
             if not parsed.path.startswith("/api/"):
                 self.send_error(HTTPStatus.NOT_FOUND)
@@ -291,7 +343,7 @@ def create_server(
     mock: Optional[str] = None,
     base_dir: Optional[Path] = None,
 ) -> ThreadingHTTPServer:
-    api = MacToniumAPI(mock=mock, base_dir=base_dir)
+    api = MacToniumAPI(mock=mock, base_dir=base_dir, allow_launch=host in ("127.0.0.1", "localhost"))
     return ThreadingHTTPServer((host, port), _make_handler(api))
 
 

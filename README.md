@@ -17,6 +17,7 @@
 </p>
 
 <p>
+  <a href="#запуск-игры-вне-базы"><strong>Игра вне базы</strong></a> ·
   <a href="#возможности"><strong>Возможности</strong></a> ·
   <a href="#архитектура"><strong>Архитектура</strong></a> ·
   <a href="#как-пользоваться"><strong>Steam / Epic / .exe</strong></a> ·
@@ -29,6 +30,35 @@
 </div>
 
 ---
+
+## Запуск игры вне базы
+
+База из 73 профилей помогает применить известные настройки. Для остальных игр MAC-TONIUM читает заголовок Windows PE, обычные и отложенные импорты EXE и, при наличии, `UnityPlayer.dll`. Для анализа не нужно запускать файл. Используйте [быстрый старт](#быстрый-старт), чтобы установить команды и Wine.
+
+```bash
+GAME="$HOME/Games/Example/Game.exe"
+mac-tonium check-game "$GAME" --prefix example
+mac-tonium run "$GAME" --prefix example --dry-run
+mac-tonium run "$GAME" --prefix example
+```
+
+- При первом запуске MAC-TONIUM инициализирует новый префикс через `wineboot` и импортирует его настройки через `regedit`. Префикс хранит настройки Windows, установленные компоненты и сохранения. Для игр с разными версиями Wine используйте отдельные префиксы.
+- Вместо EXE можно указать папку игры, файл `.msi`, название или ID из библиотеки. Проверьте выбранный EXE в плане, особенно если в папке несколько игр или лаунчеров. Для Windows-пути используйте одинарные кавычки, например `'C:\Games\Example\Game.exe'`.
+- `check-game`, `run --dry-run` и `setup --dry-run` работают без записи на диск. Профили `--mock` предназначены для симуляции. Диагностика различает рекомендацию для игры, фактический выбор по найденным компонентам и предупреждения. Параметр `--json` сам по себе не отменяет запуск.
+- В локальном GUI на macOS выберите игру, нажмите **План**, проверьте путь и предупреждения, затем нажмите **Запустить**. Изменение параметров сбрасывает план. Сообщение о старте Wine означает, что запущен процесс. При сбое посмотрите указанный журнал.
+
+### Если игра не запускается
+
+| Что видно в диагностике | Что проверить |
+|---|---|
+| Нет Wine | Установите [Wine](#установка-wine-и-компонентов-через-homebrew) или укажите свой движок через `--wine`. Для x86-64 Wine на Apple Silicon нужна Rosetta. |
+| Игра x86 | Нужна сборка с WoW64 или wine32on64 и 32-битные DLL выбранного бэкенда. |
+| API не определён или найдено несколько | Игра может выбрать графику после старта. Если разработчик поддерживает режим DX11, попробуйте `mac-tonium run "$GAME" --prefix example -- -dx11`. Аргументы после `--` передаются игре как есть. |
+| Только DirectX 12 | Для D3DMetal нужен совместимый движок на Apple Silicon и macOS 14+. При отсутствии переводчика MAC-TONIUM оставляет настройки Wine без подмены Direct3D и выдаёт предупреждение. DXMT и DXVK для DX11 не реализуют DX12. |
+| Не хватает DLL | Проверьте подсказки `mac-tonium setup "$GAME" --prefix example --winetricks --dry-run`. Уберите `--dry-run`, если хотите установить предложенные компоненты. Winetricks может скачивать установщики и открывать их окна. |
+| Игра завершается после старта | Выполните `mac-tonium analyze "/путь/к/игре.log"`. Сначала проверьте причину, затем попробуйте другой доступный бэкенд через `--backend`. |
+
+Анализ импорта даёт подсказки. Упакованные игры и загрузчики могут скрывать реальные требования. Работа сетевых режимов зависит от античита, DRM, серверов издателя, драйверов и поддержки Wine. MAC-TONIUM не обходит эти ограничения и не гарантирует запуск каждой игры.
 
 ## Возможности
 
@@ -75,7 +105,8 @@
 |---|---|:---:|:---:|:---:|---|
 | **DXMT** | D3D10/11 → Metal | ✅ Лучший выбор | ✅ Отлично (Metal 3) | ⚠️ Частично | По умолчанию для DX11-игр |
 | **D3DMetal** (GPTK) | D3D11/12 → Metal | ✅ macOS 14+ | ❌ Отключён | ❌ Отключён | Современные DX12-хиты на M-серии |
-| **DXVK-macOS + MoltenVK** | D3D9/10/11 → Vulkan → Metal | ✅ Хорошо | ✅ Хорошо | ✅ Лучший выбор | DX9-классика, Source-игры, Intel iGPU |
+| **DXVK-macOS + MoltenVK** | D3D10/11, D3D9 зависит от сборки | При наличии Vulkan | При наличии Vulkan | При наличии Vulkan | Проверьте состав DLL. [Пакет Gcenx](https://github.com/Gcenx/DXVK-macOS/releases/tag/v1.10.3-20230507-repack) не включает `d3d9.dll` и `dxgi.dll`. |
+| **Wine без подмены D3D** | Vulkan / OpenGL | Зависит от Wine | Зависит от Wine | Зависит от Wine | Игры с собственным рендерером Vulkan или OpenGL |
 | **WineD3D** | OpenGL | ⚠️ Fallback | ⚠️ Fallback | ✅ Fallback | Старые 2D/DX7–8 игры и Nvidia GPU |
 
 ---
@@ -100,20 +131,22 @@ flowchart TD
 
 ## Как пользоваться
 
-В официальном **Steam для macOS** нет вкладки *Steam Play / Proton* (экспорт `compatibilitytools.d` через `mac-tonium steam-compat` предназначен для Linux Steam / совместимых обёрток). На macOS и Hackintosh используются **3 рабочих сценария**:
+В официальном **Steam для macOS** нет вкладки *Steam Play / Proton* (экспорт `compatibilitytools.d` через `mac-tonium steam-compat` предназначен для совместимых обёрток). На macOS и Hackintosh используются **3 рабочих сценария**:
 
 ### 1. Steam (Windows-игры)
 Один раз установите обычный Windows-установщик **`SteamSetup.exe`** в отдельный префикс:
 
 ```bash
-mac-tonium prefix create steam --win-version win10 --backend dxmt
+mac-tonium prefix create steam --win-version win10
 mac-tonium run ~/Downloads/SteamSetup.exe --prefix steam
 
 # Удобный ярлык в Launchpad / Applications
 mac-tonium bundle-app --name "Windows Steam" \
   --exe "$HOME/Library/Application Support/MAC-TONIUM/prefixes/steam/drive_c/Program Files (x86)/Steam/steam.exe" \
-  --prefix steam --backend dxmt -o "/Applications/Windows Steam.app"
+  --prefix steam -o "/Applications/Windows Steam.app"
 ```
+
+После установки игры в Windows Steam закройте клиент и выполните `mac-tonium scan --source steam --import`. Для игр из Windows Steam внутри именованного префикса сканер сохраняет путь к клиенту и AppID. Запуск по названию проходит через `steam.exe -applaunch` в том же префиксе. Если Steam уже запущен, полностью закройте его перед сменой бэкенда. Для Heroic поддерживаются списки игр и словари Legendary в `installed.json`.
 
 ### 2. Epic Games и GOG
 - **Через Heroic Games Launcher** *(рекомендуется)*: загрузите игры в Heroic, затем выполните `mac-tonium scan --source heroic --import` (или нажмите **«Сканировать Steam и Heroic»** в GUI).
@@ -140,6 +173,7 @@ cd MAC-TONIUM
 
 # 1. Установка команд mac-tonium и mac-tonium-run в ~/.local/bin
 bash scripts/install.sh
+export PATH="$HOME/.local/bin:$PATH"
 
 # 2. Диагностика системы, Hackintosh-кекстов, GPU и runtime-компонентов
 mac-tonium doctor
@@ -154,18 +188,47 @@ mac-tonium bundle-app --launcher --output /Applications/MAC-TONIUM.app
 ### Установка Wine и компонентов через Homebrew
 
 ```bash
-# Wine (CrossOver / GCenx)
-brew install --cask --no-quarantine gcenx/wine/wine-crossover
+# Wine, если нет подходящей установленной сборки
+brew install --cask gcenx/wine/wine-stable
 
 # MoltenVK и Winetricks
 brew install molten-vk winetricks
-
-# Установка архива DXMT или DXVK-macOS с проверкой SHA-256
-mac-tonium runtime install dxmt ~/Downloads/dxmt.tar.gz --sha256 <SHA256>
-mac-tonium runtime install dxvk ~/Downloads/dxvk-macos.tar.gz --sha256 <SHA256>
 ```
 
-### Полезные команды v2.2.0
+### Выбор Wine и установка графики
+
+Приоритет выбора Wine убывает от `--wine` к `MACTONIUM_WINE`, профилю игры, `custom_runtime_paths.wine` и автоматическому поиску. Можно указать исполняемый файл, каталог движка или приложение Wine с каталогом `Contents/Resources/wine/bin`. Если явно указанный файл отсутствует, запуск прекращается.
+
+```bash
+mac-tonium games add "Example" "$GAME" --prefix example --wine "/Applications/Wine Stable.app"
+mac-tonium check-game "Example" --json
+mac-tonium run "Example" --preset performance
+```
+
+Используйте доверенные сборки для macOS. Сверьте контрольную сумму с опубликованной автором пакета. Пути ниже приведены для примера.
+
+```bash
+mac-tonium runtime install dxmt "$HOME/Downloads/dxmt.tar.gz" --sha256 "$DXMT_SHA256"
+mac-tonium runtime install dxvk "$HOME/Downloads/dxvk-macos.tar.gz" --sha256 "$DXVK_SHA256"
+mac-tonium runtime list --json
+```
+
+- **Встроенные DLL Wine.** Для пакетов с `x86_64-windows` и/или `i386-windows` лаунчер передаёт путь к корню через `WINEDLLPATH_PREPEND` и `WINEDLLPATH`. Для [DXMT](https://github.com/3Shain/dxmt/releases) также нужен совместимый `winemetal`. Поддержка приоритета DLL зависит от сборки Wine. Обычный Wine может предпочесть собственные DLL. Проверяйте фактически загруженный бэкенд по журналу или HUD.
+- **Нативные DLL.** Пакеты с `x64` / `x32` или `system32` / `syswow64` подключаются отдельно для каждого префикса. Закройте игры и Steam в этом префиксе. Изучите список файлов перед установкой. Не смешивайте пакеты в одном префиксе. Чтобы сменить пакет, сначала восстановите исходные DLL.
+- **D3DMetal.** Установите GPTK по инструкции Apple. Нужны совместимый Wine и библиотеки Apple. MAC-TONIUM не распространяет их. Для Vulkan нужен Wine с поддержкой Vulkan и подходящая реализация MoltenVK.
+
+```bash
+mac-tonium setup "Example" --backend dxvk --graphics --dry-run
+mac-tonium setup "Example" --backend dxvk --graphics
+mac-tonium run "Example" --backend dxvk
+
+# Вернуть исходные файлы префикса после закрытия игры
+mac-tonium prefix restore-graphics example
+```
+
+Восстановление сверяет содержимое с резервной копией и останавливается, если установленные DLL позже изменили вручную.
+
+### Полезные команды
 
 ```bash
 mac-tonium doctor --mock apple-silicon          # Симуляция Apple M3 Max
@@ -173,7 +236,7 @@ mac-tonium doctor --mock hackintosh-amd         # Симуляция OpenCore + 
 mac-tonium doctor --export report.md            # Экспорт отчёта диагностики
 mac-tonium check-game cs2                       # Проверка античита, бэкенда и winetricks
 mac-tonium presets                              # Список пресетов (включая cinema)
-mac-tonium run "Witcher 3" --preset performance # Запуск с пресетом
+mac-tonium run "The Witcher 3" --preset performance # Запуск с пресетом
 mac-tonium scan --source all --import           # Автоимпорт из Steam / Heroic
 mac-tonium shaders list                         # Размер шейдерного кэша
 mac-tonium shaders clear --game witcher-3       # Очистка кэша игры
@@ -209,12 +272,13 @@ mac-tonium steam-compat                         # Экспорт в compatibilit
 
 | Переменная | Значения | Описание |
 |---|---|---|
-| `MACTONIUM_BACKEND` | `auto`, `dxmt`, `d3dmetal`, `dxvk`, `wined3d` | Принудительный выбор графического бэкенда |
+| `MACTONIUM_BACKEND` | `auto`, `dxmt`, `d3dmetal`, `dxvk`, `wined3d`, `wine` | Принудительный выбор графического бэкенда |
 | `MACTONIUM_PRESET` | `balanced`, `performance`, `competitive`, `cinema`, `battery`, `hackintosh-stable` | Пресет оптимизации |
 | `MACTONIUM_CONTROLLER` | `auto`, `dualsense`, `xbox`, `switch`, `disabled` | Профиль геймпада (SDL / HID) |
 | `MACTONIUM_SHADER_CACHE` | `1` / `0` | Персональный шейдерный кэш DXVK / DXMT |
+| `MACTONIUM_WINE` | путь к Wine | Выбор исполняемого файла или приложения движка |
 | `MACTONIUM_PREFIX` | имя префикса | Какую бутылку использовать |
-| `MACTONIUM_COMPAT_DATA_PATH` | путь | Совместимость со схемой `STEAM_COMPAT_DATA_PATH` |
+| `MACTONIUM_COMPAT_DATA_PATH` | путь | Использует подкаталог `pfx`, как `STEAM_COMPAT_DATA_PATH`. Явный `--prefix` выбирает именованный префикс |
 | `MACTONIUM_MSYNC` | `1` / `0` | Mach-семафоры macOS (быстрее ESync) |
 | `MACTONIUM_ESYNC` | `1` / `0` | Синхронизация ESync |
 | `MACTONIUM_METAL_HUD` | `1` / `0` | Включает `MTL_HUD_ENABLED=1` и `DXVK_HUD` |

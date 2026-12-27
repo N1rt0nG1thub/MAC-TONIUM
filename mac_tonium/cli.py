@@ -4,20 +4,25 @@ from __future__ import annotations
 
 import argparse
 import json
+import subprocess
+import tarfile
+import zipfile
 import sys
 from pathlib import Path
 from typing import List, Optional
 
 from . import __app_name__, __description__, __version__
-from .anticheat import check_game_anticheat
 from .bundler import create_game_app_bundle, create_launcher_app_bundle
 from .config import Config, VALID_BACKENDS, VALID_WIN_VERSIONS, get_paths, load_config, save_config
 from .diagnostics import analyze_log_file, export_diagnostic_report
 from .gamedb import add_game, load_library, remove_game, search_fixes
 from .hardware import detect_system
-from .launcher import execute_launch, prepare_launch
+from .graphics import native_files, restore_graphics
+from .launcher import execute_launch, prepare_launch, setup_game
 from .prefixes import (
     clone_prefix,
+    compat_data_path,
+    plan_prefix,
     create_prefix,
     delete_prefix,
     get_prefix,
@@ -100,48 +105,54 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
 
 
 def _cmd_check_game(args: argparse.Namespace) -> int:
-    from .gamedb import find_game, match_game_fix
-
-    paths = get_paths()
-    config = load_config(paths)
-    profile = detect_system(mock=args.mock)
-    game = find_game(args.target, paths)
-    exe_path = game.exe_path if game else args.target
-    title = game.title if game else args.target
-    fix = match_game_fix(exe_path, title=title)
-    ac = check_game_anticheat(exe_path, fix_id=fix.id if fix else None)
-
-    backend = (
-        (fix.hackintosh_backend if profile.is_hackintosh else fix.recommended_backend)
-        if fix
-        else profile.recommended_backend
+    plan = prepare_launch(
+        args.target, prefix_name=args.prefix, backend=args.backend,
+        profile=detect_system(mock=args.mock), extra_args=args.game_args, wine_path=args.wine,
     )
-    winetricks = list(fix.winetricks) if fix else []
-    payload = {
-        "target": args.target,
-        "matched_fix": fix.id if fix else None,
-        "rating": fix.rating if fix else "unknown",
-        "recommended_backend": backend,
-        "winetricks": winetricks,
-        "winetricks_command": f"winetricks {' '.join(winetricks)}" if winetricks else None,
-        "launch_args": list(fix.launch_args) if fix else [],
-        "anticheat": ac.to_dict(),
-    }
+    ac = plan.anticheat or {}
     if args.json:
-        _print_json(payload)
+        _print_json({
+            "target": args.target,
+            "matched_fix": plan.matched_fix,
+            "rating": plan.rating,
+            "recommended_backend": plan.recommended_backend,
+            "selected_backend": plan.backend,
+            "alternatives": plan.alternatives,
+            "graphics_api": plan.graphics_api,
+            "executable": plan.to_dict()["executable"],
+            "prefix": plan.prefix.path,
+            "wine_binary": plan.wine_binary,
+            "winetricks": plan.winetricks_hints,
+            "winetricks_command": plan.winetricks_command,
+            "launch_args": plan.game_args,
+            "launch_command": plan.launcher_command,
+            "anticheat": ac,
+            "notes": plan.notes,
+            "warnings": plan.warnings,
+            "errors": plan.errors,
+        })
         return 0
 
-    print(f"=== Проверка совместимости: {title} ===")
-    print(f"Профиль:       {fix.id if fix else 'не найден'} (рейтинг: {payload['rating']})")
-    print(f"Бэкенд:        {backend.upper()} ({profile.platform_kind})")
-    if winetricks:
-        print(f"Зависимости:   winetricks {' '.join(winetricks)}")
-    if fix and fix.launch_args:
-        print(f"Аргументы:     {' '.join(fix.launch_args)}")
-    print(f"Античит:       {ac.anti_cheat or 'не обнаружен'} [{ac.status.upper()}]")
-    print(f"Статус:        {ac.summary}")
-    for rec in ac.recommendations:
-        print(f"  • {rec}")
+    print(f"=== Проверка совместимости: {plan.title} ===")
+    print(f"Профиль:       {plan.matched_fix or 'автоматический'} (рейтинг: {plan.rating})")
+    print(f"Файл:          {plan.executable.format} · {plan.executable.architecture}")
+    print(f"API:           {', '.join(plan.executable.graphics_apis) or 'нет явного импорта'}")
+    print(f"Рекомендация:  {plan.recommended_backend.upper()}")
+    print(f"Выбран:        {plan.backend.upper()} · префикс {plan.prefix.name}")
+    print(f"Wine:          {plan.wine_binary}")
+    if plan.alternatives:
+        print(f"Другие варианты: {', '.join(plan.alternatives)}")
+    if plan.winetricks_command:
+        print(f"Возможные зависимости (при необходимости):\n  {plan.winetricks_command}")
+    if plan.game_args:
+        print(f"Аргументы:     {' '.join(plan.game_args)}")
+    print(f"Античит:       {ac.get('anti_cheat') or 'не обнаружен'} [{ac.get('status')}]")
+    for note in plan.notes + list(ac.get("recommendations", [])):
+        print(f"  • {note}")
+    for warn in plan.warnings + plan.errors:
+        print(f"  ! {warn}")
+    if not plan.errors:
+        print(f"Запуск: {plan.launcher_command}")
     return 0
 
 
@@ -160,45 +171,71 @@ def _cmd_init(_args: argparse.Namespace) -> int:
 
 
 def _cmd_run(args: argparse.Namespace) -> int:
-    profile = detect_system(mock=args.mock)
-    extra = list(args.game_args or [])
-    if extra and extra[0] == "--":
-        extra = extra[1:]
-
     plan = prepare_launch(
-        target=args.target,
-        prefix_name=args.prefix,
-        backend=args.backend,
-        extra_args=extra,
-        profile=profile,
-        preset=args.preset,
+        target=args.target, prefix_name=args.prefix, backend=args.backend, extra_args=args.game_args,
+        profile=detect_system(mock=args.mock), preset=args.preset, wine_path=args.wine,
     )
-
     if args.json:
         _print_json(plan.to_dict())
-        return 0 if args.dry_run else execute_launch(plan, dry_run=False, wait=not args.detach)
+    else:
+        print(f"=== {__app_name__}: {plan.title} ===")
+        print(f"Бэкенд:     {plan.backend.upper()} (запрошен: {plan.requested_backend})")
+        print(f"Файл:       {plan.target} · {plan.executable.architecture} · {plan.graphics_api or 'API неизвестен'}")
+        print(f"Префикс:    {plan.prefix.name} ({plan.prefix.path})")
+        print(f"Wine:       {plan.wine_binary}")
+        print(f"Hackintosh: {'safe mode' if plan.hackintosh_safe else 'off'}")
+        if plan.matched_fix:
+            print(f"Фикс БД:    {plan.matched_fix}")
+        if plan.winetricks_hints:
+            print(f"Winetricks: {' '.join(plan.winetricks_hints)}")
+        if plan.log_file:
+            print(f"Лог:        {plan.log_file}")
+        print(f"Команда:    {plan.launcher_command}")
+        for note in plan.notes:
+            print(f"  • {note}")
+        for warn in plan.warnings + plan.errors:
+            print(f"  ! {warn}")
 
-    print(f"=== {__app_name__}: {plan.title} ===")
-    print(f"Бэкенд:     {plan.backend.upper()} (запрошен: {plan.requested_backend})")
-    print(f"Префикс:    {plan.prefix.name} ({plan.prefix.path})")
-    print(f"Hackintosh: {'safe mode' if plan.hackintosh_safe else 'off'}")
-    if plan.matched_fix:
-        print(f"Фикс БД:    {plan.matched_fix}")
-    if plan.winetricks_hints:
-        print(f"Winetricks: {' '.join(plan.winetricks_hints)}")
-    if plan.log_file:
-        print(f"Лог:        {plan.log_file}")
-    print(f"Команда:    {plan.shell_command}")
-
-    for note in plan.notes:
-        print(f"  • {note}")
-    for warn in plan.warnings:
-        print(f"  ! {warn}")
-
-    if args.dry_run:
-        print("\n[dry-run] Запуск не выполнялся.")
+    if args.dry_run or plan.mock:
+        if not args.json:
+            print("\n[dry-run] Запуск не выполнялся.")
         return 0
-    return execute_launch(plan, dry_run=False, wait=not args.detach)
+    if plan.errors:
+        return 1
+    code = execute_launch(plan, wait=not args.detach)
+    if code and not args.json and plan.log_file:
+        print(f"Wine завершился с кодом {code}. Лог: {plan.log_file}", file=sys.stderr)
+        for issue in analyze_log_file(plan.log_file):
+            print(f"  ! {issue.title}. {issue.fix}", file=sys.stderr)
+    return code
+
+
+def _cmd_setup(args: argparse.Namespace) -> int:
+    plan = prepare_launch(
+        args.target, prefix_name=args.prefix, backend=args.backend, profile=detect_system(mock=args.mock),
+        setup_graphics=args.graphics, wine_path=args.wine,
+    )
+    component = plan.graphics_package
+    print(f"Префикс: {plan.prefix.path}")
+    if args.graphics:
+        print(f"Графика: {plan.backend.upper()}")
+        if component and component.native_dirs:
+            for name in native_files(component, plan.prefix):
+                print(f"  • drive_c/windows/{name}")
+        elif component and component.installed:
+            print("Встроенный пакет подключается при запуске без копирования DLL.")
+    if args.winetricks:
+        print(plan.winetricks_command or "Дополнительных библиотек не предложено.")
+    for message in plan.warnings + plan.errors:
+        print(f"  ! {message}")
+    if args.dry_run or plan.mock:
+        print("[dry-run] Префикс не изменён.")
+        return 0
+    if plan.errors:
+        return 1
+    setup_game(plan, graphics=args.graphics, winetricks=args.winetricks)
+    print("Подготовка префикса завершена.")
+    return 0
 
 
 def _cmd_prefix(args: argparse.Namespace) -> int:
@@ -242,8 +279,17 @@ def _cmd_prefix(args: argparse.Namespace) -> int:
         print(f"Удалён префикс '{args.name}'.")
         return 0
 
+    if args.prefix_cmd == "restore-graphics":
+        prefix = plan_prefix(args.name, paths, load_config(paths), compat_data_path() if args.compat else None)
+        restore_graphics(prefix)
+        print(f"Восстановлены исходные DLL в {prefix.path}.")
+        return 0
+
     if args.prefix_cmd == "path":
-        info = get_prefix(args.name, paths)
+        if args.compat and compat_data_path():
+            info = plan_prefix(args.name, paths, load_config(paths), compat_data_path())
+        else:
+            info = get_prefix(args.name, paths)
         if not info:
             print(f"Префикс '{args.name}' не найден.", file=sys.stderr)
             return 1
@@ -309,6 +355,7 @@ def _cmd_games(args: argparse.Namespace) -> int:
             exe_path=args.exe,
             prefix=args.prefix,
             backend=args.backend,
+            wine_path=args.wine,
             notes=args.notes or "",
             paths=paths,
         )
@@ -351,6 +398,8 @@ def _cmd_config(args: argparse.Namespace) -> int:
         current = data[key]
         if isinstance(current, bool):
             data[key] = value.strip().lower() in ("1", "true", "yes", "on")
+        elif isinstance(current, int):
+            data[key] = int(value)
         elif isinstance(current, dict) or isinstance(current, list):
             data[key] = json.loads(value)
         else:
@@ -487,8 +536,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_init.set_defaults(func=_cmd_init)
 
     # run
-    p_run = sub.add_parser("run", help="Запустить Windows .exe или игру из библиотеки")
-    p_run.add_argument("target", help="Путь к .exe или ID/название игры")
+    p_run = sub.add_parser("run", help="Запустить Windows .exe, .msi, папку или игру из библиотеки")
+    p_run.add_argument("target", help="Путь к файлу, папке или ID/название игры")
     p_run.add_argument("-p", "--prefix", help="Имя префикса (bottle)")
     p_run.add_argument("-b", "--backend", choices=VALID_BACKENDS, help="Графический бэкенд")
     p_run.add_argument("--preset", choices=VALID_PRESETS, help="Пресет производительности")
@@ -496,8 +545,18 @@ def build_parser() -> argparse.ArgumentParser:
     p_run.add_argument("--detach", action="store_true", help="Запустить в фоне")
     p_run.add_argument("--json", action="store_true", help="Вывести план запуска в JSON")
     p_run.add_argument("--mock", help="Симулировать платформу при планировании")
-    p_run.add_argument("game_args", nargs=argparse.REMAINDER, help="Аргументы игры после --")
+    p_run.add_argument("game_args", nargs="*", help="Аргументы игры после --")
     p_run.set_defaults(func=_cmd_run)
+
+    p_setup = sub.add_parser("setup", help="Подготовить префикс, не запуская игру")
+    p_setup.add_argument("target", help="Путь к игре или название в библиотеке")
+    p_setup.add_argument("-p", "--prefix")
+    p_setup.add_argument("-b", "--backend", choices=VALID_BACKENDS)
+    p_setup.add_argument("--graphics", action="store_true", help="Установить нативные DLL с резервной копией")
+    p_setup.add_argument("--winetricks", action="store_true", help="Установить предложенные библиотеки через Winetricks")
+    p_setup.add_argument("--dry-run", action="store_true", help="Показать изменения без установки")
+    p_setup.add_argument("--mock", help="Симуляция системы без установки")
+    p_setup.set_defaults(func=_cmd_setup)
 
     # prefix
     p_pfx = sub.add_parser("prefix", help="Управление префиксами (compatdata/bottles)")
@@ -521,8 +580,13 @@ def build_parser() -> argparse.ArgumentParser:
     p_pd = sp_pfx.add_parser("delete", help="Удалить префикс")
     p_pd.add_argument("name")
 
+    p_restore = sp_pfx.add_parser("restore-graphics", help="Восстановить файлы до установки графических DLL")
+    p_restore.add_argument("name")
+    p_restore.add_argument("--compat", action="store_true")
+
     p_pp = sp_pfx.add_parser("path", help="Получить путь префикса или конвертировать Win/Unix путь")
     p_pp.add_argument("name")
+    p_pp.add_argument("--compat", action="store_true", help="Использовать каталог compatdata/pfx")
     p_pp.add_argument("--to-unix", dest="to_unix")
     p_pp.add_argument("--to-win", dest="to_win")
     p_pfx.set_defaults(func=_cmd_prefix)
@@ -580,7 +644,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_sc = sub.add_parser("scan", help="Автопоиск игр в Steam, Heroic или локальной папке")
     p_sc.add_argument("--source", choices=("all", "steam", "heroic", "folder"), default="all")
     p_sc.add_argument("--path", help="Путь для сканирования")
-    p_sc.add_argument("-p", "--prefix", default="default")
+    p_sc.add_argument("-p", "--prefix", help="Переопределить префикс при импорте")
     p_sc.add_argument("--import", dest="do_import", action="store_true", help="Импортировать найденные игры")
     p_sc.add_argument("--json", action="store_true")
     p_sc.set_defaults(func=_cmd_scan)
@@ -608,9 +672,15 @@ def build_parser() -> argparse.ArgumentParser:
     # check-game
     p_cg = sub.add_parser("check-game", help="Проверить игру на античит, бэкенд и зависимости")
     p_cg.add_argument("target", help="ID игры, название или путь к .exe / папке")
+    p_cg.add_argument("-p", "--prefix", help="Имя префикса")
+    p_cg.add_argument("-b", "--backend", choices=VALID_BACKENDS)
+    p_cg.add_argument("game_args", nargs="*", help="Аргументы игры после --")
     p_cg.add_argument("--mock", help="Симуляция платформы")
     p_cg.add_argument("--json", action="store_true")
     p_cg.set_defaults(func=_cmd_check_game)
+
+    for cmd in (p_run, p_cg, p_setup, p_ga):
+        cmd.add_argument("--wine", help="Путь к wine, wine64 или приложению Wine .app")
 
     # presets
     p_pr = sub.add_parser("presets", help="Показать пресеты производительности")
@@ -630,5 +700,18 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: Optional[List[str]] = None) -> int:
     parser = build_parser()
-    args = parser.parse_args(argv)
-    return int(args.func(args))
+    tokens = list(sys.argv[1:] if argv is None else argv)
+    # argparse.REMAINDER swallowed --dry-run, --prefix etc. after the target.
+    # Split exactly once; game flags after -- are never parsed by the launcher.
+    extra = []
+    if tokens[:1] in (["run"], ["check-game"]) and "--" in tokens:
+        separator = tokens.index("--")
+        tokens, extra = tokens[:separator], tokens[separator + 1:]
+    args = parser.parse_args(tokens)
+    if extra:
+        args.game_args.extend(extra)
+    try:
+        return int(args.func(args))
+    except (OSError, ValueError, subprocess.CalledProcessError, tarfile.TarError, zipfile.BadZipFile) as exc:
+        print(f"MAC-TONIUM: {exc}", file=sys.stderr)
+        return 1

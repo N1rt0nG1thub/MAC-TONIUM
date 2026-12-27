@@ -11,7 +11,7 @@ from typing import Any, Dict, List
 
 
 ENV_PREFIX = "MACTONIUM_"
-VALID_BACKENDS = ("auto", "d3dmetal", "dxmt", "dxvk", "wined3d")
+VALID_BACKENDS = ("auto", "d3dmetal", "dxmt", "dxvk", "wined3d", "wine")
 VALID_WIN_VERSIONS = ("win11", "win10", "win81", "win7")
 
 
@@ -121,6 +121,7 @@ class Config:
             "balanced",
             "performance",
             "competitive",
+            "cinema",
             "battery",
             "hackintosh-stable",
         ):
@@ -133,6 +134,10 @@ class Config:
             "disabled",
         ):
             filtered["controller_mode"] = "auto"
+        try:
+            filtered["fps_limit"] = max(0, int(filtered.get("fps_limit", 0)))
+        except (TypeError, ValueError):
+            filtered["fps_limit"] = 0
         return cls(**filtered)
 
 
@@ -160,9 +165,9 @@ def save_config(config: Config, paths: Paths | None = None) -> Path:
     return paths.config_file
 
 
-def bool_env(name: str, default: bool) -> bool:
+def bool_env(name: str, default: bool, env: Dict[str, str] | None = None) -> bool:
     """Parse a boolean environment variable (1/true/yes/on vs 0/false/no/off)."""
-    value = os.environ.get(name)
+    value = (os.environ if env is None else env).get(name)
     if value is None:
         return default
     norm = value.strip().lower()

@@ -216,12 +216,22 @@ class LauncherBundlerAndRuntimeTests(unittest.TestCase):
             plan = prepare_launch(
                 target=r"C:\Games\SkyrimSE\SkyrimSE.exe",
                 profile=mock_profile("hackintosh-amd"),
+                runtimes={"dxmt": RuntimeComponent("dxmt", "DXMT", "backend", installed=True)},
                 paths=paths,
             )
             self.assertEqual(plan.backend, "dxmt")
             self.assertEqual(plan.matched_fix, "skyrim-se")
             self.assertIn("xaudio2_7=n,b", plan.env["WINEDLLOVERRIDES"])
             self.assertEqual(execute_launch(plan, dry_run=True), 0)
+
+    def test_profile_does_not_force_a_missing_runtime(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            plan = prepare_launch("SkyrimSE.exe", paths=get_paths(tmp), runtimes={},
+                                  profile=mock_profile("hackintosh-amd"))
+            self.assertEqual(plan.recommended_backend, "dxmt")
+            self.assertEqual(plan.backend, "wined3d")
+            self.assertTrue(any("DXMT" in w for w in plan.warnings))
+            self.assertEqual(list(Path(tmp).iterdir()), [])
 
     def test_runtime_zip_install_with_sha256(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

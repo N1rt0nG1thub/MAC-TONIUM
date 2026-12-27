@@ -65,7 +65,7 @@ KNOWN_ANTICHEAT_PROFILES: Dict[str, Dict[str, object]] = {
         "offline_supported": True,
         "summary": "EasyAntiCheat ограничивает онлайн-режим Elden Ring под Wine/macOS.",
         "recommendations": [
-            "Сюжетный/офлайн режим работает стабильно через D3DMetal (Apple Silicon) или DXVK (Hackintosh).",
+            "Проверьте доступность официального офлайн-режима. Для DirectX 12 нужен D3DMetal на Apple Silicon.",
         ],
     },
     "gta-v": {

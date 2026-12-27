@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import hashlib
+import os
 import shutil
 import tarfile
+import tempfile
 import urllib.request
 import zipfile
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Dict, List, Optional
 
@@ -27,26 +29,32 @@ class RuntimeComponent:
     source: str = ""
     apple_silicon_only: bool = False
     description: str = ""
+    # Architecture -> DLL stems. Builtin packages are Wine search roots.
+    libraries: Dict[str, List[str]] = field(default_factory=dict)
+    native_dirs: Dict[str, str] = field(default_factory=dict)
 
     def to_dict(self) -> Dict[str, object]:
         return asdict(self)
 
 
 # Candidate system locations on macOS / Hackintosh
-WINE_CANDIDATES = (
-    "/Applications/CrossOver.app/Contents/SharedSupport/CrossOver/bin/wine64",
-    "/Applications/CrossOver.app/Contents/SharedSupport/CrossOver/bin/wine",
-    "/Applications/Wine Crossover.app/Contents/Resources/wine/bin/wine64",
-    "/Applications/Wine Staging.app/Contents/Resources/wine/bin/wine64",
-    "/Applications/Wine Stable.app/Contents/Resources/wine/bin/wine64",
+GPTK_HOME = "/Applications/Game Porting Toolkit.app/Contents/Resources/wine"
+WINE_CANDIDATES = tuple(
+    f"/Applications/{app}.app/Contents/Resources/wine/bin/{binary}"
+    for app in ("Wine Crossover", "Wine Stable", "Wine Staging", "Wine Devel", "Game Porting Toolkit")
+    for binary in ("wine64", "wine")
+) + (
     "/opt/homebrew/bin/wine64",
     "/opt/homebrew/bin/wine",
     "/usr/local/bin/wine64",
     "/usr/local/bin/wine",
+    "/Applications/CrossOver.app/Contents/SharedSupport/CrossOver/bin/wine64",
+    "/Applications/CrossOver.app/Contents/SharedSupport/CrossOver/bin/wine",
 )
 
 D3DMETAL_CANDIDATES = (
-    "/Applications/Game Porting Toolkit.app/Contents/Resources/wine/lib/external",
+    f"{GPTK_HOME}/lib/external",
+    "/opt/local/libexec/d3dmetal/wine",
     "/usr/local/lib/external",
     "/opt/homebrew/lib/gptk",
 )
@@ -73,7 +81,7 @@ RUNTIME_MANIFEST: Dict[str, Dict[str, str]] = {
     "wine": {
         "name": "Wine (CrossOver / GCenx)",
         "homepage": "https://github.com/Gcenx/wine-on-mac",
-        "brew": "brew install --cask --no-quarantine gcenx/wine/wine-crossover",
+        "brew": "brew install --cask gcenx/wine/wine-stable",
         "note": "Основной слой трансляции Windows API (Win32/Win64).",
     },
     "dxmt": {
@@ -109,83 +117,111 @@ RUNTIME_MANIFEST: Dict[str, Dict[str, str]] = {
 }
 
 
-def _find_first_existing(candidates: List[str]) -> Optional[Path]:
+def _find_first_existing(candidates: List[str], executable: bool = False) -> Optional[Path]:
     for item in candidates:
         if not item:
             continue
         p = Path(item).expanduser()
-        if p.exists():
-            return p
+        if p.is_file() and (not executable or os.access(p, os.X_OK)):
+            return p.absolute()
     return None
+
+
+def _wine_candidates(path: Path) -> List[str]:
+    """Accept a loader, a Wine directory or a macOS .app including GPTK."""
+    if not path.is_dir():
+        return [str(path)]
+    return [
+        str(path / subdir / binary)
+        for subdir in ("bin", "Contents/Resources/wine/bin", "Contents/SharedSupport/CrossOver/bin", "")
+        for binary in ("wine64", "wine")
+    ]
 
 
 def _discover_wine(paths: Paths, config: Config) -> RuntimeComponent:
     custom = config.custom_runtime_paths.get("wine")
-    managed = [
-        str(paths.runtimes_dir / "wine" / "bin" / "wine64"),
-        str(paths.runtimes_dir / "wine" / "bin" / "wine"),
-    ]
-    which_wine = shutil.which("wine64") or shutil.which("wine")
-    candidates = [custom or ""] + managed + list(WINE_CANDIDATES) + [which_wine or ""]
-    found = _find_first_existing(candidates)
+    if custom:
+        # A missing explicitly selected engine must not migrate the bottle to a different Wine.
+        found = _find_first_existing(_wine_candidates(Path(custom).expanduser()), executable=True)
+        source = "custom"
+    else:
+        root = paths.runtimes_dir / "wine"
+        managed = _wine_candidates(root)
+        if root.is_dir():
+            for child in sorted(root.iterdir()):
+                if child.is_dir() and not child.name.startswith("."):
+                    managed.extend(_wine_candidates(child))
+        found = _find_first_existing(managed, executable=True)
+        source = "managed"
+        if not found:
+            which_wine = shutil.which("wine64") or shutil.which("wine")
+            found = _find_first_existing([*WINE_CANDIDATES, which_wine or ""], executable=True)
+            source = "system"
     return RuntimeComponent(
-        id="wine",
-        name="Wine Engine",
-        kind="wine",
-        installed=found is not None,
-        path=str(found) if found else None,
-        source="custom" if (found and custom and str(found) == custom) else ("managed" if found and str(paths.runtimes_dir) in str(found) else "system"),
-        description=RUNTIME_MANIFEST["wine"]["note"],
+        id="wine", name="Wine Engine", kind="wine", installed=found is not None,
+        path=str(found) if found else None, source=source, description=RUNTIME_MANIFEST["wine"]["note"],
     )
 
 
-def _discover_d3dmetal(paths: Paths, config: Config) -> RuntimeComponent:
-    custom = config.custom_runtime_paths.get("d3dmetal")
-    managed = [
-        str(paths.runtimes_dir / "d3dmetal"),
-        str(paths.runtimes_dir / "gptk" / "lib" / "external"),
-    ]
-    found = _find_first_existing([custom or ""] + managed + list(D3DMETAL_CANDIDATES))
-    return RuntimeComponent(
-        id="d3dmetal",
-        name="D3DMetal (GPTK)",
-        kind="backend",
-        installed=found is not None,
-        path=str(found) if found else None,
-        apple_silicon_only=True,
-        source="managed" if (found and str(paths.runtimes_dir) in str(found)) else "system",
-        description=RUNTIME_MANIFEST["d3dmetal"]["note"],
-    )
+# DXMT/DXVK releases may put these directories inside a versioned folder.
+BUILTIN_DIRS = {"x86_64-windows": "x64", "i386-windows": "x86"}
+NATIVE_DIRS = {"x64": "x64", "x32": "x86", "x86": "x86", "system32": "x64", "syswow64": "x86"}
+GRAPHICS_DLLS = ("d3d8", "d3d9", "d3d10", "d3d10_1", "d3d10core", "d3d11", "d3d12", "dxgi", "winemetal")
 
 
-def _discover_dxmt(paths: Paths, config: Config) -> RuntimeComponent:
-    custom = config.custom_runtime_paths.get("dxmt")
-    managed = [str(paths.runtimes_dir / "dxmt")]
-    found = _find_first_existing([custom or ""] + managed + list(DXMT_CANDIDATES))
-    return RuntimeComponent(
-        id="dxmt",
-        name="DXMT (D3D10/11 → Metal)",
-        kind="backend",
-        installed=found is not None,
-        path=str(found) if found else None,
-        source="managed" if (found and str(paths.runtimes_dir) in str(found)) else "system",
-        description=RUNTIME_MANIFEST["dxmt"]["note"],
-    )
+def _package_roots(path: Path):
+    """Search only a few levels; never follow directory links inside archives."""
+    if not path.is_dir():
+        return
+    if path.name in BUILTIN_DIRS or path.name in NATIVE_DIRS:
+        path = path.parent
+    for root, dirs, _ in os.walk(path):
+        current = Path(root)
+        yield current
+        dirs[:] = [] if len(current.parts) - len(path.parts) >= 3 else sorted(
+            d for d in dirs if d not in BUILTIN_DIRS and d not in NATIVE_DIRS
+            and not d.startswith((".", "__MACOSX"))
+        )
 
 
-def _discover_dxvk(paths: Paths, config: Config) -> RuntimeComponent:
-    custom = config.custom_runtime_paths.get("dxvk")
-    managed = [str(paths.runtimes_dir / "dxvk")]
-    found = _find_first_existing([custom or ""] + managed + list(DXVK_CANDIDATES))
-    return RuntimeComponent(
-        id="dxvk",
-        name="DXVK-macOS (D3D9/10/11 → Vulkan)",
-        kind="backend",
-        installed=found is not None,
-        path=str(found) if found else None,
-        source="managed" if (found and str(paths.runtimes_dir) in str(found)) else "system",
-        description=RUNTIME_MANIFEST["dxvk"]["note"],
-    )
+def _discover_graphics(component: str, paths: Paths, config: Config) -> RuntimeComponent:
+    system = {"dxmt": DXMT_CANDIDATES, "dxvk": DXVK_CANDIDATES, "d3dmetal": D3DMETAL_CANDIDATES}
+    manifest = RUNTIME_MANIFEST[component]
+    result = RuntimeComponent(component, manifest["name"], "backend",
+                              apple_silicon_only=component == "d3dmetal",
+                              description=manifest["note"])
+    custom = config.custom_runtime_paths.get(component)
+    candidates = [("custom", Path(custom).expanduser())] if custom else []
+    candidates.append(("managed", paths.runtimes_dir / component))
+    if component == "d3dmetal":
+        candidates.append(("managed", paths.runtimes_dir / "gptk" / "lib" / "external"))
+    candidates.extend(("system", Path(p)) for p in system[component])
+    for source, path in candidates:
+        for root in _package_roots(path.absolute()):
+            if component == "d3dmetal" and (
+                (root / "D3DMetal.framework").is_dir() or (root / "libd3dshared.dylib").is_file()
+            ):
+                result.source, result.installed, result.path = source, True, str(root)
+                return result
+            for layout in (BUILTIN_DIRS, NATIVE_DIRS):
+                libs = {}
+                native = {}
+                for subdir, arch in layout.items():
+                    folder = root / subdir
+                    if not folder.is_dir():
+                        continue
+                    names = [name for name in GRAPHICS_DLLS if (folder / f"{name}.dll").is_file()]
+                    required = {"dxmt": {"d3d11"}, "dxvk": {"d3d11", "d3d9", "d3d10core"},
+                                "d3dmetal": {"d3d12"}}[component]
+                    if required.intersection(names):
+                        libs[arch] = names
+                        if layout is NATIVE_DIRS:
+                            native[arch] = str(folder)
+                if libs:
+                    result.source, result.installed, result.path = source, True, str(root)
+                    result.libraries, result.native_dirs = libs, native
+                    return result
+    return result
 
 
 def _discover_moltenvk(paths: Paths, config: Config) -> RuntimeComponent:
@@ -205,7 +241,8 @@ def _discover_moltenvk(paths: Paths, config: Config) -> RuntimeComponent:
 
 def _discover_winetricks(paths: Paths, config: Config) -> RuntimeComponent:
     custom = config.custom_runtime_paths.get("winetricks")
-    managed = [str(paths.runtimes_dir / "winetricks")]
+    root = paths.runtimes_dir / "winetricks"
+    managed = [str(root / "winetricks"), str(root / "bin" / "winetricks"), str(root)]
     which_wt = shutil.which("winetricks")
     found = _find_first_existing(
         [
@@ -214,7 +251,8 @@ def _discover_winetricks(paths: Paths, config: Config) -> RuntimeComponent:
             "/opt/homebrew/bin/winetricks",
             "/usr/local/bin/winetricks",
             which_wt or "",
-        ]
+        ],
+        executable=True,
     )
     return RuntimeComponent(
         id="winetricks",
@@ -234,15 +272,20 @@ def discover_runtimes(
     """Scan local and system paths for all MAC-TONIUM runtime components."""
     paths = paths or get_paths()
     config = config or Config()
+    wine = _discover_wine(paths, config)
     components = [
-        _discover_wine(paths, config),
-        _discover_dxmt(paths, config),
-        _discover_d3dmetal(paths, config),
-        _discover_dxvk(paths, config),
+        wine,
+        *(_discover_graphics(k, paths, config) for k in ("dxmt", "d3dmetal", "dxvk")),
         _discover_moltenvk(paths, config),
         _discover_winetricks(paths, config),
     ]
-    return {comp.id: comp for comp in components}
+    resolved = {comp.id: comp for comp in components}
+    if wine.path and not config.custom_runtime_paths.get("d3dmetal"):
+        external = Path(wine.path).parent.parent / "lib" / "external"
+        if (external / "D3DMetal.framework").is_dir() or (external / "libd3dshared.dylib").is_file():
+            gptk = resolved["d3dmetal"]
+            gptk.installed, gptk.source, gptk.path = True, wine.source, str(external)
+    return resolved
 
 
 def sha256_file(path: Path) -> str:
@@ -270,38 +313,56 @@ def install_runtime_archive(
     if dry_run:
         return target_dir
 
-    is_url = source.startswith("http://") or source.startswith("https://")
-    if is_url:
-        if not source.startswith("https://"):
-            raise ValueError("Only HTTPS URLs are allowed for runtime downloads.")
-        archive_path = paths.cache_dir / f"{component_id}-download"
-        urllib.request.urlretrieve(source, archive_path)
-    else:
-        archive_path = Path(source).expanduser().resolve()
-        if not archive_path.exists():
-            raise FileNotFoundError(f"Archive not found: {archive_path}")
+    # Stage on the same filesystem so a bad archive cannot destroy a working runtime.
+    with tempfile.TemporaryDirectory(dir=paths.runtimes_dir, prefix=".install-") as work:
+        staging = Path(work) / "new"
+        staging.mkdir()
+        if source.startswith(("http://", "https://")):
+            if not source.startswith("https://"):
+                raise ValueError("Only HTTPS URLs are allowed for runtime downloads.")
+            archive_path = Path(work) / "download"
+            urllib.request.urlretrieve(source, archive_path)
+        else:
+            archive_path = Path(source).expanduser().resolve()
+            if not archive_path.is_file():
+                raise FileNotFoundError(f"Archive not found: {archive_path}")
 
-    if expected_sha256:
-        actual = sha256_file(archive_path)
-        if actual.lower() != expected_sha256.strip().lower():
-            raise ValueError(
-                f"SHA-256 mismatch for {component_id}: expected {expected_sha256}, got {actual}"
-            )
+        if expected_sha256 is not None:
+            actual = sha256_file(archive_path)
+            if actual.lower() != expected_sha256.strip().lower():
+                raise ValueError(
+                    f"SHA-256 mismatch for {component_id}: expected {expected_sha256}, got {actual}"
+                )
 
-    if target_dir.exists():
-        shutil.rmtree(target_dir)
-    target_dir.mkdir(parents=True, exist_ok=True)
+        if zipfile.is_zipfile(archive_path):
+            with zipfile.ZipFile(archive_path) as zf:
+                _safe_extract_zip(zf, staging)
+        elif tarfile.is_tarfile(archive_path):
+            with tarfile.open(archive_path, "r:*") as tf:
+                _safe_extract_tar(tf, staging)
+        elif component_id in ("winetricks", "moltenvk") and not archive_path.name.lower().endswith(
+            (".zip", ".tar", ".gz", ".xz", ".bz2")
+        ):
+            name = "winetricks" if component_id == "winetricks" else "libMoltenVK.dylib"
+            shutil.copy2(archive_path, staging / name)
+            if component_id == "winetricks":
+                (staging / name).chmod(0o755)
+        else:
+            raise ValueError("Нужен неповреждённый архив ZIP или TAR с компонентом.")
+        if not any(p.is_file() for p in staging.rglob("*")):
+            raise ValueError("В архиве нет файлов.")
 
-    lower_name = archive_path.name.lower()
-    if lower_name.endswith(".zip"):
-        with zipfile.ZipFile(archive_path, "r") as zf:
-            _safe_extract_zip(zf, target_dir)
-    elif tarfile.is_tarfile(archive_path):
-        with tarfile.open(archive_path, "r:*") as tf:
-            _safe_extract_tar(tf, target_dir)
-    else:
-        shutil.copy2(archive_path, target_dir / archive_path.name)
-
+        previous = Path(work) / "previous"
+        if target_dir.is_symlink():
+            raise ValueError("Путь компонента не должен быть символической ссылкой.")
+        if target_dir.exists():
+            target_dir.rename(previous)
+        try:
+            staging.rename(target_dir)
+        except OSError:
+            if previous.exists():
+                previous.rename(target_dir)
+            raise
     return target_dir
 
 
@@ -312,6 +373,9 @@ def _safe_extract_zip(zf: zipfile.ZipFile, dest: Path) -> None:
         if dest_resolved not in target.parents and target != dest_resolved:
             raise ValueError(f"Unsafe path in zip archive: {member}")
     zf.extractall(dest)
+    for member in zf.infolist():
+        if not member.is_dir() and (member.external_attr >> 16) & 0o111:
+            (dest / member.filename).chmod(0o755)
 
 
 def _safe_extract_tar(tf: tarfile.TarFile, dest: Path) -> None:
@@ -320,4 +384,9 @@ def _safe_extract_tar(tf: tarfile.TarFile, dest: Path) -> None:
         target = (dest / member.name).resolve()
         if dest_resolved not in target.parents and target != dest_resolved:
             raise ValueError(f"Unsafe path in tar archive: {member.name}")
-    tf.extractall(dest)
+        if not hasattr(tarfile, "data_filter") and not (member.isfile() or member.isdir()):
+            raise ValueError(f"Unsupported tar member: {member.name}")
+    if hasattr(tarfile, "data_filter"):
+        tf.extractall(dest, filter="data")
+    else:  # Python 3.9 builds without the backported data filter
+        tf.extractall(dest)

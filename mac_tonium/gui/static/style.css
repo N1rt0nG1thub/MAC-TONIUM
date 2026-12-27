@@ -292,6 +292,13 @@ input[type="text"]:focus, select:focus { border-color: var(--cyan); }
   transition: opacity 0.15s ease, transform 0.12s ease;
 }
 .btn:hover { opacity: 0.92; }
+.btn:disabled { opacity: 0.5; cursor: not-allowed; }
+#quickExeInput, #quickArgs { flex: 1 1 100%; min-width: 0; }
+#quickFindings, #quickPlanMeta { overflow-wrap: anywhere; }
+#quickFindings:not(:empty) { margin-top: 14px; }
+#quickPlanMeta { flex: 1 1 150px; }
+#quickPlanBox { white-space: pre-wrap; overflow-wrap: anywhere; }
+.copy-row:has(#runPlanBtn) { flex-wrap: wrap; gap: 8px; }
 .btn:active { transform: scale(0.98); }
 .btn-sm { padding: 6px 11px; font-size: 12px; }
 .btn-primary { background: linear-gradient(90deg, var(--cyan), var(--blue)); color: #04101f; }

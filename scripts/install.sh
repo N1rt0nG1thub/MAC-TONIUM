@@ -8,7 +8,7 @@ PROJECT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 INSTALL_BIN="${HOME}/.local/bin"
 
 echo "====================================="
-echo "  MAC-TONIUM v2.0.0 — Установка"
+echo "  MAC-TONIUM — Установка"
 echo "====================================="
 
 if [[ "$(uname -s)" != "Darwin" ]]; then

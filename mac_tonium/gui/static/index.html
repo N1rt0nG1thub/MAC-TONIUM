@@ -109,29 +109,35 @@
             <ul class="bullet-list" id="notesList"></ul>
           </div>
           <div class="card">
-            <h3 data-i18n="quick_launch">Генератор команды запуска (Proton-style)</h3>
+            <h3 data-i18n="quick_launch">Запуск игры</h3>
             <div class="form-row">
-              <input type="text" id="quickExeInput" value="C:\Games\Witcher3\bin\x64\witcher3.exe" />
+              <input type="text" id="quickExeInput" placeholder="Название, /Games/…/Game.exe, .msi" aria-label="Игра или путь к файлу" />
+              <input type="text" id="quickArgs" placeholder="Аргументы игры, например -dx11" aria-label="Аргументы игры" />
+              <select id="quickPrefix" aria-label="Префикс"><option value="">Префикс игры</option></select>
               <select id="quickBackendSelect">
                 <option value="auto">auto</option>
                 <option value="dxmt">dxmt</option>
                 <option value="d3dmetal">d3dmetal</option>
                 <option value="dxvk">dxvk</option>
                 <option value="wined3d">wined3d</option>
+                <option value="wine">Wine · Vulkan / OpenGL</option>
               </select>
               <select id="quickPresetSelect">
                 <option value="balanced">Balanced</option>
                 <option value="performance">Performance</option>
                 <option value="competitive">Competitive</option>
+                <option value="cinema">Cinema 60</option>
                 <option value="battery">Battery 60</option>
                 <option value="hackintosh-stable">Hackintosh Stable</option>
               </select>
               <button class="btn btn-accent" id="genPlanBtn" data-i18n="build_plan">План</button>
             </div>
+            <div id="quickFindings" class="issues-list" aria-live="polite"></div>
             <pre class="code-box" id="quickPlanBox">Нажмите «План» для генерации команды…</pre>
             <div class="copy-row">
               <span class="muted small" id="quickPlanMeta"></span>
-              <button class="btn btn-ghost btn-sm" id="copyPlanBtn" data-i18n="copy">Копировать</button>
+              <button class="btn btn-ghost btn-sm" id="copyPlanBtn" data-i18n="copy" disabled>Копировать</button>
+              <button class="btn btn-primary" id="runPlanBtn" data-i18n="run_game" disabled>Запустить</button>
             </div>
           </div>
         </div>
@@ -192,6 +198,7 @@
               <option value="d3dmetal">d3dmetal</option>
               <option value="dxvk">dxvk</option>
               <option value="wined3d">wined3d</option>
+              <option value="wine">Wine · Vulkan / OpenGL</option>
             </select>
             <button class="btn btn-primary" id="createPfxBtn" data-i18n="create">Создать</button>
           </div>
@@ -249,6 +256,7 @@
                   <option value="d3dmetal">d3dmetal</option>
                   <option value="dxvk">dxvk</option>
                   <option value="wined3d">wined3d</option>
+                  <option value="wine">Wine · Vulkan / OpenGL</option>
                 </select>
               </label>
               <label class="setting-item">
@@ -293,6 +301,7 @@
                   <option value="balanced">Balanced</option>
                   <option value="performance">Performance (FSR)</option>
                   <option value="competitive">Competitive (Low Latency)</option>
+                  <option value="cinema">Cinema 60</option>
                   <option value="battery">Battery / 60 FPS</option>
                   <option value="hackintosh-stable">Hackintosh Stable</option>
                 </select>
@@ -363,6 +372,7 @@
               <option value="d3dmetal">d3dmetal</option>
               <option value="dxvk">dxvk</option>
               <option value="wined3d">wined3d</option>
+              <option value="wine">Wine · Vulkan / OpenGL</option>
             </select>
           </label>
         </div>

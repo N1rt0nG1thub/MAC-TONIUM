@@ -15,7 +15,8 @@ const I18N = {
     add_game: "+ Добавить игру",
     rec_backend: "Рекомендуемый бэкенд",
     notes_title: "Диагностика и рекомендации",
-    quick_launch: "Генератор команды запуска (Proton-style)",
+    quick_launch: "Запуск игры",
+    run_game: "Запустить",
     build_plan: "План",
     copy: "Копировать",
     library_desc: "Ваши добавленные Windows-игры с автоматическими фиксами из базы MAC-TONIUM.",
@@ -61,7 +62,8 @@ const I18N = {
     add_game: "+ Add Game",
     rec_backend: "Recommended backend",
     notes_title: "Diagnostics & Notes",
-    quick_launch: "Proton-style Launch Command Builder",
+    quick_launch: "Launch game",
+    run_game: "Launch",
     build_plan: "Plan",
     copy: "Copy",
     library_desc: "Your Windows games with automatic MAC-TONIUM database fixes.",
@@ -138,19 +140,19 @@ const DEMO_PROFILES = {
 };
 
 const DEMO_FIXES = [
-  { id: "cyberpunk-2077", title: "Cyberpunk 2077", rating: "gold", recommended_backend: "d3dmetal", hackintosh_backend: "dxmt", winetricks: ["vcrun2022"], dll_overrides: {}, notes: "Apple Silicon: D3DMetal (DX12). AMD Hackintosh: DXMT." },
-  { id: "elden-ring", title: "Elden Ring", rating: "gold", recommended_backend: "d3dmetal", hackintosh_backend: "dxvk", winetricks: ["vcrun2022"], dll_overrides: {}, notes: "EAC требует оффлайн-режима." },
+  { id: "cyberpunk-2077", title: "Cyberpunk 2077", rating: "gold", recommended_backend: "d3dmetal", hackintosh_backend: "wine", winetricks: ["vcrun2022"], dll_overrides: {}, notes: "DirectX 12 требует совместимой сборки Wine с D3DMetal на Apple Silicon." },
+  { id: "elden-ring", title: "Elden Ring", rating: "gold", recommended_backend: "d3dmetal", hackintosh_backend: "wine", winetricks: ["vcrun2022"], dll_overrides: {}, notes: "EAC требует оффлайн-режима." },
   { id: "witcher-3", title: "The Witcher 3: Wild Hunt", rating: "platinum", recommended_backend: "dxmt", hackintosh_backend: "dxmt", winetricks: ["vcrun2019", "d3dcompiler_47"], dll_overrides: {}, notes: "Отличный FPS на DX11 через DXMT." },
   { id: "skyrim-se", title: "Skyrim Special Edition", rating: "platinum", recommended_backend: "dxmt", hackintosh_backend: "dxmt", winetricks: ["vcrun2022", "xact"], dll_overrides: { xaudio2_7: "n,b" }, notes: "xaudio2_7=n,b чинит звук на CoreAudio." },
   { id: "bg3", title: "Baldur's Gate 3", rating: "platinum", recommended_backend: "dxmt", hackintosh_backend: "dxmt", winetricks: [], dll_overrides: {}, notes: "Запускайте bg3_dx11.exe с DXMT." },
   { id: "gta-v", title: "Grand Theft Auto V", rating: "silver", recommended_backend: "dxmt", hackintosh_backend: "dxvk", winetricks: ["vcrun2019", "d3dcompiler_47"], dll_overrides: {}, notes: "Сюжет стабилен; онлайн ограничен античитом." },
-  { id: "rdr2", title: "Red Dead Redemption 2", rating: "silver", recommended_backend: "d3dmetal", hackintosh_backend: "dxvk", winetricks: ["vcrun2022"], dll_overrides: {}, notes: "Минимум 16 ГБ RAM и macOS 14+." },
+  { id: "rdr2", title: "Red Dead Redemption 2", rating: "silver", recommended_backend: "d3dmetal", hackintosh_backend: "wine", winetricks: ["vcrun2022"], dll_overrides: {}, notes: "Минимум 16 ГБ RAM и macOS 14+." },
   { id: "hollow-knight", title: "Hollow Knight", rating: "platinum", recommended_backend: "dxmt", hackintosh_backend: "dxvk", winetricks: [], dll_overrides: {}, notes: "Работает идеально даже на Intel iGPU." },
   { id: "stardew-valley", title: "Stardew Valley", rating: "platinum", recommended_backend: "wined3d", hackintosh_backend: "wined3d", winetricks: [], dll_overrides: {}, notes: "Отлично работает через WineD3D." },
 ];
 
 const DEMO_RUNTIMES = [
-  { id: "wine", name: "Wine Engine", installed: true, path: "/Applications/CrossOver.app/.../wine64", description: "Основной слой трансляции Windows API.", manifest: { brew: "brew install --cask --no-quarantine gcenx/wine/wine-crossover" } },
+  { id: "wine", name: "Wine Engine", installed: true, path: "/Applications/CrossOver.app/.../wine64", description: "Основной слой трансляции Windows API.", manifest: { brew: "brew install --cask gcenx/wine/wine-stable" } },
   { id: "dxmt", name: "DXMT (D3D10/11 → Metal)", installed: true, path: "~/Library/Application Support/MAC-TONIUM/runtimes/dxmt", description: "Нативный транслятор D3D10/11 в Metal.", manifest: { brew: "github.com/3Shain/dxmt" } },
   { id: "d3dmetal", name: "D3DMetal (GPTK)", installed: false, path: null, apple_silicon_only: true, description: "Apple Game Porting Toolkit (DX11/12 → Metal 3).", manifest: { brew: "Apple Developer Portal (macOS 14+ Apple Silicon)" } },
   { id: "dxvk", name: "DXVK-macOS", installed: true, path: "~/Library/Application Support/MAC-TONIUM/runtimes/dxvk", description: "D3D9/10/11 → Vulkan поверх MoltenVK.", manifest: { brew: "github.com/Gcenx/DXVK-macOS" } },
@@ -186,6 +188,12 @@ const state = {
 };
 
 const $ = (id) => document.getElementById(id);
+
+function escapeHTML(value) {
+  const text = document.createElement("span");
+  text.textContent = String(value);
+  return text.innerHTML.replaceAll('"', "&quot;").replaceAll("'", "&#39;");
+}
 
 function toast(msg) {
   const el = $("toast");
@@ -258,8 +266,8 @@ function renderOverview() {
     .join("");
 
   const list = [];
-  (p.notes || []).forEach((n) => list.push(`<li>${n}</li>`));
-  (p.warnings || []).forEach((w) => list.push(`<li class="warn">⚠ ${w}</li>`));
+  (p.notes || []).forEach((n) => list.push(`<li>${escapeHTML(n)}</li>`));
+  (p.warnings || []).forEach((w) => list.push(`<li class="warn">⚠ ${escapeHTML(w)}</li>`));
   if (!list.length) list.push(`<li class="muted">Система готова к запуску игр.</li>`);
   $("notesList").innerHTML = list.join("");
 }
@@ -274,18 +282,18 @@ function renderGames() {
       (g) => `
       <div class="item-card">
         <div class="item-head">
-          <div class="item-title">${g.title}</div>
-          <span class="rating rating-${g.rating || "unknown"}">${g.rating || "unknown"}</span>
+          <div class="item-title">${escapeHTML(g.title)}</div>
+          <span class="rating rating-${escapeHTML(g.rating || "unknown")}">${escapeHTML(g.rating || "unknown")}</span>
         </div>
-        <div class="item-meta">${g.exe_path}</div>
+        <div class="item-meta">${escapeHTML(g.exe_path)}</div>
         <div class="hero-badges">
-          <span class="chip">prefix: ${g.prefix}</span>
-          <span class="chip chip-version">${g.backend}</span>
+          <span class="chip">prefix: ${escapeHTML(g.prefix)}</span>
+          <span class="chip chip-version">${escapeHTML(g.backend)}</span>
         </div>
-        ${g.notes ? `<div class="muted small">${g.notes}</div>` : ""}
+        ${g.notes ? `<div class="muted small">${escapeHTML(g.notes)}</div>` : ""}
         <div class="item-actions">
-          <button class="btn btn-primary btn-sm" onclick="planFromLibrary('${g.id}')">Запуск / План</button>
-          <button class="btn btn-danger btn-sm" onclick="deleteGame('${g.id}')">Удалить</button>
+          <button class="btn btn-primary btn-sm" data-plan="${escapeHTML(g.id)}">Запуск / План</button>
+          <button class="btn btn-danger btn-sm" data-delete="${escapeHTML(g.id)}">Удалить</button>
         </div>
       </div>`
     )
@@ -324,16 +332,16 @@ function renderPrefixes() {
       (p) => `
       <div class="item-card">
         <div class="item-head">
-          <div class="item-title">${p.name}</div>
-          <span class="chip">${p.win_version}</span>
+          <div class="item-title">${escapeHTML(p.name)}</div>
+          <span class="chip">${escapeHTML(p.win_version)}</span>
         </div>
-        <div class="item-meta">${p.path}</div>
+        <div class="item-meta">${escapeHTML(p.path)}</div>
         <div class="hero-badges">
-          <span class="chip chip-version">${p.backend}</span>
+          <span class="chip chip-version">${escapeHTML(p.backend)}</span>
           <span class="chip">${(p.size_mb ?? 0).toFixed(2)} MB</span>
         </div>
         <div class="item-actions">
-          <button class="btn btn-danger btn-sm" onclick="deletePrefix('${p.name}')">Удалить</button>
+          <button class="btn btn-danger btn-sm" data-delete="${escapeHTML(p.name)}">Удалить</button>
         </div>
       </div>`
     )
@@ -351,7 +359,7 @@ function renderRuntimes() {
           <span class="chip ${r.installed ? "chip-ok" : "chip-miss"}">${r.installed ? "OK" : "MISSING"}</span>
         </div>
         <div class="muted small">${r.description || ""}</div>
-        <div class="item-meta">${r.path || (r.manifest && r.manifest.brew) || ""}</div>
+        <div class="item-meta">${escapeHTML(r.path || (r.manifest && r.manifest.brew) || "")}</div>
         ${r.apple_silicon_only ? `<span class="chip chip-silicon" style="align-self:flex-start">Apple Silicon only</span>` : ""}
       </div>`
     )
@@ -415,6 +423,7 @@ function renderAll() {
 }
 
 async function loadAllData() {
+  resetPlan();
   const mockParam = state.selectedProfile !== "live" ? `?mock=${encodeURIComponent(state.selectedProfile)}` : "";
   try {
     if (window.location.protocol === "file:") throw new Error("file-preview");
@@ -432,8 +441,8 @@ async function loadAllData() {
     state.fixes = fixes.fixes;
     state.prefixes = prefixes.prefixes;
     state.shaders = shaders.caches || [];
-    $("modeBadge").textContent = "LIVE API";
-    $("modeBadge").classList.remove("demo");
+    $("modeBadge").textContent = status.profile.is_mock ? "SIMULATION" : "LIVE API";
+    $("modeBadge").classList.toggle("demo", status.profile.is_mock);
   } catch {
     state.demoMode = true;
     const key = state.selectedProfile === "live" ? "hackintosh-amd" : state.selectedProfile;
@@ -453,47 +462,126 @@ async function loadAllData() {
     $("modeBadge").classList.add("demo");
   }
   renderAll();
+  $("quickPrefix").replaceChildren(
+    new Option(state.lang === "ru" ? "Префикс игры" : "Game prefix", ""),
+    ...state.prefixes.map((p) => new Option(p.name, p.name))
+  );
+  if (state.demoMode && !$("quickExeInput").value) $("quickExeInput").value = state.games[0]?.exe_path || "";
+}
+
+let currentPlan = null;
+let libraryId = null;
+let planRevision = 0;
+
+function resetPlan() {
+  planRevision++;
+  currentPlan = null;
+  $("runPlanBtn").disabled = true;
+  $("copyPlanBtn").disabled = true;
+  $("quickPlanMeta").textContent = "";
+  $("quickPlanBox").textContent = state.lang === "ru" ? "Нажмите «План» для проверки игры." : "Select Plan to check the game.";
+  $("quickFindings").replaceChildren();
+}
+
+function finding(text, severity = "info") {
+  const item = document.createElement("div");
+  item.className = "issue-card " + severity;
+  item.textContent = text;
+  $("quickFindings").append(item);
 }
 
 async function generatePlan() {
-  const target = $("quickExeInput").value.trim();
+  resetPlan();
+  const revision = planRevision;
+  const target = libraryId || $("quickExeInput").value.trim();
   const backend = $("quickBackendSelect").value;
   const preset = $("quickPresetSelect").value;
+  const prefix = $("quickPrefix").value;
+  const args = $("quickArgs").value;
   if (!target) return;
   if (state.demoMode) {
-    const p = state.status.profile;
-    const resolved = backend === "auto" ? p.recommended_backend : backend;
-    const safe = p.is_hackintosh || preset === "hackintosh-stable" ? "1" : "0";
-    $("quickPlanBox").textContent =
-      `MACTONIUM_BACKEND_RESOLVED=${resolved} MACTONIUM_PRESET=${preset} MACTONIUM_HACKINTOSH=${safe} WINEMSYNC=${preset === "hackintosh-stable" ? "0" : "1"} WINEESYNC=1 WINEPREFIX=~/Library/Application\\ Support/MAC-TONIUM/prefixes/default wine64 "${target}"`;
-    $("quickPlanMeta").textContent = `Resolved: ${resolved.toUpperCase()} · Preset: ${preset} · Hackintosh safe: ${safe === "1" ? "ON" : "OFF"}`;
+    const resolved = backend === "auto" ? state.status.profile.recommended_backend : backend;
+    const quoted = "'" + target.replaceAll("'", "'\\''") + "'";
+    $("quickPlanBox").textContent = "mac-tonium run " + quoted + " --dry-run --backend " + backend + " --preset " + preset;
+    $("quickPlanMeta").textContent = "Preview · " + resolved.toUpperCase();
+    $("copyPlanBtn").disabled = false;
     return;
   }
+  $("quickPlanMeta").textContent = state.lang === "ru" ? "Проверка…" : "Checking…";
   try {
     const data = await apiFetch("/api/launch/plan", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        target,
-        backend,
-        preset,
+        target, backend: backend === "auto" ? null : backend, preset, prefix, args,
         mock: state.selectedProfile !== "live" ? state.selectedProfile : null,
       }),
     });
-    $("quickPlanBox").textContent = data.plan.shell_command;
-    $("quickPlanMeta").textContent = `Resolved: ${data.plan.backend.toUpperCase()} · Preset: ${preset} · Prefix: ${data.plan.prefix.name}`;
+    if (revision !== planRevision) return;
+    const plan = data.plan;
+    $("quickPlanBox").textContent = plan.launcher_command;
+    $("quickPlanMeta").textContent = [plan.backend.toUpperCase(), plan.executable.architecture,
+      plan.graphics_api?.toUpperCase(), plan.executable.engine, plan.prefix.name].filter(Boolean).join(" · ");
+    finding(plan.title + " · " + plan.target);
+    plan.errors.forEach((message) => finding(message, "critical"));
+    plan.warnings.forEach((message) => finding(message, "warning"));
+    if (plan.mock) finding(state.lang === "ru" ? "Симуляция. Запуск отключён." : "Simulation. Launch disabled.");
+    if (plan.alternatives.length) {
+      finding((state.lang === "ru" ? "Другие варианты графики — " : "Other renderers — ") + plan.alternatives.join(", "));
+    }
+    if (plan.winetricks_command) {
+      finding((state.lang === "ru" ? "При необходимости используйте " : "Optional dependencies — ") + plan.winetricks_command);
+    }
+    currentPlan = data.plan_id;
+    $("runPlanBtn").disabled = !currentPlan;
+    $("copyPlanBtn").disabled = false;
   } catch (err) {
-    toast(err.message);
+    if (revision === planRevision) {
+      $("quickPlanMeta").textContent = "";
+      finding(err.message, "critical");
+    }
   }
 }
+
+$("runPlanBtn").addEventListener("click", async () => {
+  if (!currentPlan || state.demoMode) return;
+  const revision = planRevision;
+  const plan_id = currentPlan;
+  currentPlan = null;
+  $("runPlanBtn").disabled = true;
+  $("quickPlanMeta").textContent = state.lang === "ru" ? "Запуск Wine…" : "Starting Wine…";
+  try {
+    const result = await apiFetch("/api/launch/run", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ plan_id }),
+    });
+    if (revision !== planRevision) return;
+    $("quickPlanMeta").textContent = state.lang === "ru" ? "Процесс Wine запущен" : "Wine process started";
+    if (result.log_file) finding("Log · " + result.log_file);
+  } catch (err) {
+    if (revision === planRevision) {
+      $("quickPlanMeta").textContent = "";
+      finding(err.message, "critical");
+    }
+  }
+});
+
+$("quickExeInput").addEventListener("input", () => { libraryId = null; resetPlan(); });
+$("quickArgs").addEventListener("input", resetPlan);
+["quickBackendSelect", "quickPresetSelect", "quickPrefix"].forEach((id) => {
+  $(id).addEventListener("change", resetPlan);
+});
 
 window.planFromLibrary = (gameId) => {
   const g = state.games.find((x) => x.id === gameId);
   if (!g) return;
-  $("quickExeInput").value = g.exe_path;
+  libraryId = state.demoMode ? null : g.id;
+  $("quickExeInput").value = state.demoMode ? g.exe_path : g.title;
   $("quickBackendSelect").value = g.backend || "auto";
+  $("quickArgs").value = "";
+  $("quickPrefix").value = "";
   switchTab("overview");
   generatePlan();
+  $("quickExeInput").scrollIntoView({ block: "center" });
 };
 
 window.deleteGame = async (gameId) => {
@@ -519,6 +607,15 @@ window.deletePrefix = async (name) => {
 };
 
 // Event wiring
+$("gamesGrid").addEventListener("click", (event) => {
+  const action = event.target.closest("button")?.dataset;
+  if (action?.plan) planFromLibrary(action.plan);
+  if (action?.delete) deleteGame(action.delete);
+});
+$("prefixesGrid").addEventListener("click", (event) => {
+  const name = event.target.closest("button")?.dataset.delete;
+  if (name) deletePrefix(name);
+});
 document.querySelectorAll(".nav-item").forEach((btn) => btn.addEventListener("click", () => switchTab(btn.dataset.tab)));
 $("profileSelect").addEventListener("change", (e) => { state.selectedProfile = e.target.value; loadAllData(); });
 $("langRu").addEventListener("click", () => { state.lang = "ru"; applyLang(); });
@@ -638,7 +735,7 @@ function renderIssues(issues) {
   }
   $("logIssuesList").innerHTML = issues
     .map(
-      (i) => `<div class="issue-card ${i.severity}"><div class="issue-title">[${i.severity.toUpperCase()}] ${i.title}</div><div class="muted small">${i.evidence || ""}</div><div class="issue-fix">→ ${i.fix}</div></div>`
+      (i) => `<div class="issue-card ${i.severity}"><div class="issue-title">[${i.severity.toUpperCase()}] ${i.title}</div><div class="muted small">${escapeHTML(i.evidence || "")}</div><div class="issue-fix">→ ${i.fix}</div></div>`
     )
     .join("");
 }
@@ -694,7 +791,7 @@ $("scanGamesBtn").addEventListener("click", async () => {
   });
   const list = res.discovered || [];
   $("scanResultsBox").innerHTML = list.length
-    ? list.map((g) => `<div class="issue-card info"><div class="issue-title">[${g.source}] ${g.title}</div><div class="issue-fix">Rating: ${g.rating} · Backend: ${g.recommended_backend}</div></div>`).join("")
+    ? list.map((g) => `<div class="issue-card info"><div class="issue-title">[${g.source}] ${escapeHTML(g.title)}</div><div class="issue-fix">Rating: ${escapeHTML(g.rating)} · Backend: ${g.recommended_backend}</div></div>`).join("")
     : `<div class="muted small">Новые игры в Steam/Heroic не найдены.</div>`;
   loadAllData();
 });

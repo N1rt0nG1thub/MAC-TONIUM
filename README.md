@@ -8,7 +8,7 @@
 
 <p>
   <a href="https://github.com/N1rt0nG1thub/MAC-TONIUM/actions/workflows/ci.yml"><img src="https://github.com/N1rt0nG1thub/MAC-TONIUM/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
-  <a href="https://github.com/N1rt0nG1thub/MAC-TONIUM/releases/tag/v2.2.0"><img src="assets/badge-release.svg" alt="Release v2.2.0" /></a>
+  <a href="https://github.com/N1rt0nG1thub/MAC-TONIUM/releases/tag/v2.5.0"><img src="assets/badge-release.svg" alt="Release v2.5.0" /></a>
   <a href="https://github.com/N1rt0nG1thub/MAC-TONIUM"><img src="https://img.shields.io/badge/macOS-13%2B%20%7C%20Apple%20Silicon%20%26%20Intel-111827?logo=apple&logoColor=white" alt="macOS 13+" /></a>
   <a href="#особенности-для-hackintosh"><img src="https://img.shields.io/badge/Hackintosh-OpenCore%20Ready-f59e0b" alt="Hackintosh OpenCore Ready" /></a>
   <a href="https://www.python.org/"><img src="https://img.shields.io/badge/Python-3.9%2B%20stdlib-3b82f6?logo=python&logoColor=white" alt="Python 3.9+ stdlib" /></a>

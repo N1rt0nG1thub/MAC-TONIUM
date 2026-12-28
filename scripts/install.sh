@@ -76,7 +76,12 @@ fi
 "$INSTALL_BIN/mac-tonium" init
 "$INSTALL_BIN/mac-tonium" doctor || true
 
+if [[ "$(uname -s)" == "Darwin" ]]; then
+  APP_TARGET="/Applications/MAC-TONIUM.app"
+  [[ -w "/Applications" ]] || APP_TARGET="${HOME}/Applications/MAC-TONIUM.app"
+  "$INSTALL_BIN/mac-tonium" bundle-app --launcher --output "$APP_TARGET" >/dev/null 2>&1 || true
+  echo "✓ Ярлык лаунчера создан: $APP_TARGET"
+fi
+
 echo ""
-echo "✓ Готово! Доступные команды:"
-echo "  mac-tonium setup       — автоустановка рантаймов, Gatekeeper и Steam"
-echo "  mac-tonium gui --open  — открыть графический лаунчер"
+echo "✓ Готово! Просто откройте MAC-TONIUM.app или выполните: mac-tonium"

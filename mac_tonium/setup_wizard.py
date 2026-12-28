@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from . import __version__
+from .bundler import create_launcher_app_bundle
 from .config import Paths, get_paths
 from .runtimes import update_all_runtimes
 from .steam_compat import inject_native_steam
@@ -81,6 +82,11 @@ def run_setup(
     if not skip_steam:
         steam_res = inject_native_steam(dry_run=dry_run)
 
+    app_bundle: Optional[str] = None
+    if not dry_run and platform.system() == "Darwin":
+        apps_dir = Path("/Applications") if os.access("/Applications", os.W_OK) else (Path.home() / "Applications")
+        app_bundle = str(create_launcher_app_bundle(apps_dir / "MAC-TONIUM.app"))
+
     return {
         "version": __version__,
         "data_dir": str(paths.data_dir),
@@ -88,6 +94,7 @@ def run_setup(
         "runtimes": runtimes_res,
         "gatekeeper": quarantine,
         "steam": steam_res,
+        "app_bundle": app_bundle,
         "dry_run": dry_run,
         "status": "planned" if dry_run else "completed",
     }

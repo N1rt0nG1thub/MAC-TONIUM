@@ -995,6 +995,14 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: Optional[List[str]] = None) -> int:
+    raw_argv = list(sys.argv[1:] if argv is None else argv)
+    if not raw_argv:
+        raw_argv = ["gui", "--open"]
+    elif not raw_argv[0].startswith("-") and (
+        raw_argv[0].lower().endswith((".exe", ".msi")) or Path(raw_argv[0]).is_file()
+    ):
+        raw_argv = ["run", *raw_argv]
+
     parser = build_parser()
-    args = parser.parse_args(argv)
+    args = parser.parse_args(raw_argv)
     return int(args.func(args))

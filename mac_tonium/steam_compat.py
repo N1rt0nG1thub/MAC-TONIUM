@@ -162,10 +162,36 @@ def _inject_compat_mapping_into_vdf(vdf_text: str, app_ids: List[str], tool_name
     )
 
 
+def is_steam_running() -> bool:
+    """Check if native macOS Steam (steam_osx) is currently running."""
+    import platform
+    import subprocess
+
+    if platform.system() != "Darwin":
+        return False
+    proc = subprocess.run(["pgrep", "-x", "steam_osx"], capture_output=True, check=False)
+    return proc.returncode == 0
+
+
+def restart_steam_client(dry_run: bool = False) -> bool:
+    """Gracefully quit and reopen Steam on macOS."""
+    import platform
+    import subprocess
+    import time
+
+    if platform.system() != "Darwin" or dry_run:
+        return False
+    subprocess.run(["osascript", "-e", 'tell application "Steam" to quit'], capture_output=True, check=False)
+    time.sleep(2)
+    subprocess.run(["open", "-a", "Steam"], capture_output=True, check=False)
+    return True
+
+
 def inject_native_steam(
     steam_root: Optional[Path | str] = None,
     app_ids: Optional[List[str]] = None,
     enable_global: bool = True,
+    restart_steam: bool = False,
     dry_run: bool = False,
 ) -> Dict[str, Any]:
     """Bind MAC-TONIUM as a native Steam Play compatibility tool on macOS.
@@ -225,6 +251,9 @@ def inject_native_steam(
         config_vdf.write_text(updated, encoding="utf-8", newline="\n")
         config_vdf_updated = True
 
+    steam_running = is_steam_running()
+    restarted = restart_steam_client(dry_run=dry_run) if (restart_steam and steam_running) else False
+
     return {
         "steam_root": str(resolved_root),
         "compat_dir": str(compat_dir),
@@ -233,6 +262,8 @@ def inject_native_steam(
         "backup_path": backup_path,
         "injected_app_ids": target_ids,
         "enable_global": enable_global,
+        "steam_was_running": steam_running,
+        "restarted_steam": restarted,
         "dry_run": False,
         "status": "injected",
     }

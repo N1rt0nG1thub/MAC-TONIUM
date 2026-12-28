@@ -324,7 +324,7 @@ class V2TechnologyTests(unittest.TestCase):
         perf = get_tuning_preset("performance")
         self.assertTrue(perf.fsr_enabled)
         bat = get_tuning_preset("battery")
-        self.assertEqual(bat.fps_limit, 60)
+        self.assertEqual(bat.fps_limit, 40)
         cinema = get_tuning_preset("cinema")
         self.assertEqual(cinema.fps_limit, 60)
         self.assertFalse(cinema.fsr_enabled)
@@ -594,6 +594,163 @@ class V24NewFeaturesTests(unittest.TestCase):
             self.assertEqual(plan.dll_overrides.get("mfplat"), "n,b")
             self.assertEqual(plan.dll_overrides.get("quartz"), "n,b")
             self.assertEqual(plan.env.get("DXMT_METALFX_SPATIAL_SWAPCHAIN"), "1")
+
+
+class V25ReleasePlanTests(unittest.TestCase):
+    def test_wine_manager_builds_bindings_tools_and_deps(self) -> None:
+        from mac_tonium.wine_manager import (
+            discover_wine_builds,
+            ensure_open_files_limit,
+            install_dependencies,
+            install_wine_build,
+            resolve_wine_binary,
+            run_wine_tool,
+            use_wine_build,
+        )
+
+        with tempfile.TemporaryDirectory() as tmp:
+            paths = get_paths(tmp).ensure()
+            archive = Path(tmp) / "wine-cx.zip"
+            with zipfile.ZipFile(archive, "w") as zf:
+                zf.writestr("bin/wine64", b"#!/bin/sh\n")
+            install_wine_build("wine-cx", str(archive), paths=paths)
+            builds = discover_wine_builds(paths)
+            self.assertTrue(any(b.id == "wine-cx" for b in builds))
+
+            use_wine_build("wine-cx", target_game_or_prefix="cyberpunk-2077", paths=paths)
+            resolved = resolve_wine_binary("cyberpunk-2077", paths=paths)
+            self.assertIsNotNone(resolved)
+            self.assertIn("wine-cx", str(resolved))
+
+            tool_res = run_wine_tool("cfg", prefix_name="default", paths=paths, dry_run=True)
+            self.assertTrue(tool_res["dry_run"])
+            deps_res = install_dependencies("default", ["corefonts", "tahoma"], paths=paths, dry_run=True)
+            self.assertIn("corefonts", deps_res["deps"])
+            ensure_open_files_limit(524288)
+
+    def test_setup_wizard_deep_doctor_and_logs(self) -> None:
+        from mac_tonium.diagnostics import collect_crash_logs, run_deep_doctor
+        from mac_tonium.setup_wizard import run_setup, self_update
+
+        with tempfile.TemporaryDirectory() as tmp:
+            paths = get_paths(tmp).ensure()
+            res = run_setup(paths=paths, skip_runtimes=True, skip_steam=True, dry_run=True)
+            self.assertEqual(res["status"], "planned")
+
+            upd = self_update(dry_run=True)
+            self.assertEqual(upd["status"], "planned")
+
+            checks = run_deep_doctor(mock_profile("apple-silicon"), {}, paths)
+            self.assertTrue(any(c["check"] == "permissions" and c["status"] == "ok" for c in checks))
+
+            (paths.logs_dir / "test-game.log").write_text("err:vulkan mvk-error test\n", encoding="utf-8")
+            out_log = Path(tmp) / "bundle.log"
+            bundle = collect_crash_logs(paths, game_query="test-game", output_path=out_log)
+            self.assertEqual(bundle["files"], ["test-game.log"])
+            self.assertTrue(out_log.exists())
+
+    def test_shaders_export_import_hud_hdr(self) -> None:
+        from mac_tonium.shaders import export_shader_cache, get_game_shader_cache_dir, import_shader_cache
+        from mac_tonium.tuning import build_hdr_vsync_env, build_hud_env
+
+        with tempfile.TemporaryDirectory() as tmp:
+            paths = get_paths(tmp).ensure()
+            gdir = get_game_shader_cache_dir("wukong", paths)
+            (gdir / "dxvk.bin").write_bytes(b"shader-bytes")
+
+            arc = Path(tmp) / "wukong-shaders.tar.gz"
+            exp = export_shader_cache(arc, game_id="wukong", paths=paths)
+            self.assertEqual(exp["file_count"], 1)
+
+            paths2 = get_paths(Path(tmp) / "user2").ensure()
+            imp = import_shader_cache(arc, paths=paths2)
+            self.assertGreaterEqual(imp["imported_entries"], 1)
+            self.assertTrue((get_game_shader_cache_dir("wukong", paths2) / "dxvk.bin").exists())
+
+            self.assertEqual(build_hud_env("minimal")["DXVK_HUD"], "fps")
+            self.assertIn("frametimes", build_hud_env("full")["DXVK_HUD"])
+            hdr = build_hdr_vsync_env(hdr_enabled=True, vsync_mode="off")
+            self.assertEqual(hdr["DXMT_HDR"], "1")
+            self.assertEqual(hdr["WINE_VSYNC"], "0")
+
+    def test_prefix_move_saves_backup_restore_and_clean(self) -> None:
+        from mac_tonium.prefixes import create_prefix, move_prefix
+        from mac_tonium.saves import backup_saves, clean_storage, restore_saves
+
+        with tempfile.TemporaryDirectory() as tmp:
+            paths = get_paths(tmp).ensure()
+            pfx = create_prefix("rpg-test", paths=paths)
+            save_file = Path(pfx.path) / "drive_c" / "users" / "steamuser" / "Saved Games" / "slot1.sav"
+            save_file.parent.mkdir(parents=True, exist_ok=True)
+            save_file.write_text("save-data-v1", encoding="utf-8")
+
+            bkp = backup_saves("rpg-test", paths=paths)
+            self.assertTrue(Path(bkp["archive"]).exists())
+
+            save_file.write_text("corrupted", encoding="utf-8")
+            restore_saves(bkp["archive"], prefix_name="rpg-test", paths=paths)
+            self.assertEqual(save_file.read_text(encoding="utf-8"), "save-data-v1")
+
+            ssd_dir = Path(tmp) / "ExternalSSD"
+            try:
+                mv = move_prefix("rpg-test", ssd_dir, paths=paths)
+                self.assertTrue(Path(mv["moved_to"]).exists())
+                self.assertTrue(Path(mv["symlink"]).is_symlink())
+            except OSError as exc:
+                if getattr(exc, "winerror", None) != 1314:
+                    raise
+
+            (paths.cache_dir / "old-dl.tar.gz").write_bytes(b"123")
+            cln = clean_storage(paths=paths)
+            self.assertIn("old-dl.tar.gz", cln["cache_cleaned"])
+
+    def test_installer_helper_and_drag_drop_bundle(self) -> None:
+        from mac_tonium.bundler import create_launcher_app_bundle
+        from mac_tonium.installer_helper import detect_installer_type, prepare_installer_launch
+
+        with tempfile.TemporaryDirectory() as tmp:
+            inno = Path(tmp) / "setup_witcher_gog.exe"
+            inno.write_bytes(b"MZ" + b"\x00" * 64 + b"Inno Setup Setup Data (6.0)")
+            det = detect_installer_type(inno)
+            self.assertEqual(det.installer_type, "gog")
+            self.assertIn("/NOCANCEL", det.recommended_args)
+
+            prep = prepare_installer_launch(inno, paths=get_paths(tmp).ensure())
+            self.assertEqual(prep["installer"]["installer_type"], "gog")
+
+            app = create_launcher_app_bundle(Path(tmp) / "MAC-TONIUM.app")
+            plist = (app / "Contents" / "Info.plist").read_text(encoding="utf-8")
+            self.assertIn("CFBundleDocumentTypes", plist)
+
+    def test_recipes_250_plus_pe_cache_and_coop_autofix(self) -> None:
+        from mac_tonium.gamedb import get_all_fixes
+        from mac_tonium.pe_analyzer import analyze_pe
+
+        fixes = get_all_fixes()
+        self.assertGreaterEqual(len(fixes), 250)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            paths = get_paths(tmp).ensure()
+            pe_path = Path(tmp) / "Game64.exe"
+            pe_path.write_bytes(V24NewFeaturesTests._build_minimal_pe(True, ["d3d11.dll"]))
+            cache_file = paths.cache_dir / "pe_cache.json"
+            r1 = analyze_pe(pe_path, use_cache=True, cache_file=cache_file)
+            r2 = analyze_pe(pe_path, use_cache=True, cache_file=cache_file)
+            self.assertTrue(cache_file.exists())
+            self.assertEqual(r1.dx_version, r2.dx_version)
+
+            cfg = Config(autofix_coop_net=True)
+            plan = build_launch_env(
+                prefix_path=Path(tmp) / "pfx",
+                profile=mock_profile("apple-silicon"),
+                config=cfg,
+                runtimes={},
+                paths=paths,
+            )
+            self.assertEqual(plan.dll_overrides.get("winhttp"), "n,b")
+            self.assertEqual(plan.dll_overrides.get("dplayx"), "n,b")
+            self.assertEqual(plan.env.get("WINEMAC_CAPTURE_CURSOR"), "1")
+            self.assertEqual(plan.env.get("WINE_COREAUDIO_LATENCY"), "10")
 
 
 if __name__ == "__main__":

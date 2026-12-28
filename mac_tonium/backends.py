@@ -12,7 +12,13 @@ from .config import Config, Paths, bool_env
 from .hardware import SystemProfile
 from .runtimes import RuntimeComponent
 from .shaders import build_shader_cache_env
-from .tuning import apply_fps_cap_env, build_controller_env, get_tuning_preset
+from .tuning import (
+    apply_fps_cap_env,
+    build_controller_env,
+    build_hdr_vsync_env,
+    build_hud_env,
+    get_tuning_preset,
+)
 
 
 @dataclass
@@ -202,11 +208,21 @@ def build_launch_env(
     elif esync:
         env["WINEESYNC"] = "1"
 
-    # Metal HUD (equivalent to MangoHud / DXVK_HUD)
+    # Metal HUD / Telemetry overlay (--hud minimal | full | off)
+    hud_mode = source_env.get("MACTONIUM_HUD") or config.hud_mode
     metal_hud = bool_env("MACTONIUM_METAL_HUD", config.metal_hud or preset.metal_hud) if base_env is None else (config.metal_hud or preset.metal_hud)
-    if metal_hud:
-        env["MTL_HUD_ENABLED"] = "1"
-        env["DXVK_HUD"] = "fps,devinfo,memory"
+    if hud_mode != "off":
+        env.update(build_hud_env(hud_mode))
+    elif metal_hud:
+        env.update(build_hud_env("full"))
+
+    # HDR & vSync profiles
+    hdr_enabled = bool_env("MACTONIUM_HDR", config.hdr_enabled) if base_env is None else config.hdr_enabled
+    vsync_mode = source_env.get("MACTONIUM_VSYNC") or config.vsync_mode
+    env.update(build_hdr_vsync_env(hdr_enabled=hdr_enabled, vsync_mode=vsync_mode))
+
+    # Esync / Msync + ulimit target hint
+    env["MACTONIUM_ULIMIT_NOFILE"] = "524288"
 
     # AVX advertising for Rosetta 2 on Apple Silicon (macOS 15+)
     avx = bool_env("MACTONIUM_AVX_EMULATE", config.avx_emulate) if base_env is None else config.avx_emulate

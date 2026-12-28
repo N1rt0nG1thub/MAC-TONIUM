@@ -361,15 +361,35 @@ def _safe_extract_tar(tf: tarfile.TarFile, dest: Path) -> None:
     tf.extractall(dest)
 
 
+def _github_headers(extra: Optional[Dict[str, str]] = None) -> Dict[str, str]:
+    import os
+
+    headers = {"User-Agent": "MAC-TONIUM-RuntimeUpdater/1.0"}
+    token = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
+    if token:
+        headers["Authorization"] = f"Bearer {token.strip()}"
+    if extra:
+        headers.update(extra)
+    return headers
+
+
+def _apply_github_mirror(url: str) -> str:
+    import os
+
+    mirror = (os.environ.get("MACTONIUM_GITHUB_MIRROR") or "").strip().rstrip("/")
+    if not mirror:
+        return url
+    if url.startswith("https://github.com/"):
+        return mirror + url[len("https://github.com"):]
+    return url
+
+
 def fetch_latest_github_release(repo: str, timeout: int = 15) -> Dict[str, Any]:
     """Fetch latest release metadata from GitHub REST API using stdlib urllib."""
     url = f"https://api.github.com/repos/{repo}/releases/latest"
     req = urllib.request.Request(
         url,
-        headers={
-            "Accept": "application/vnd.github+json",
-            "User-Agent": "MAC-TONIUM-RuntimeUpdater/1.0",
-        },
+        headers=_github_headers({"Accept": "application/vnd.github+json"}),
     )
     with urllib.request.urlopen(req, timeout=timeout) as resp:
         raw = resp.read().decode("utf-8")
@@ -488,7 +508,7 @@ def update_runtime(
 
     # Preserve extension so install_runtime_archive detects .zip / .tar.gz / .tar.xz
     archive_path = paths.cache_dir / f"{component_id}-{asset_name}"
-    req = urllib.request.Request(dl_url, headers={"User-Agent": "MAC-TONIUM-RuntimeUpdater/1.0"})
+    req = urllib.request.Request(_apply_github_mirror(dl_url), headers=_github_headers())
     with urllib.request.urlopen(req, timeout=120) as resp, archive_path.open("wb") as out:
         shutil.copyfileobj(resp, out)
 

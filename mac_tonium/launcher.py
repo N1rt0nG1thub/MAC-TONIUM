@@ -18,6 +18,7 @@ from .gamedb import GameFix, LibraryGame, find_game, match_game_fix
 from .hardware import SystemProfile, detect_system
 from .prefixes import PrefixInfo, ensure_prefix, save_prefix_meta
 from .runtimes import RuntimeComponent, discover_runtimes
+from .wine_manager import ensure_open_files_limit, resolve_wine_binary
 
 
 @dataclass
@@ -125,7 +126,8 @@ def prepare_launch(
     )
 
     wine_comp = runtimes.get("wine")
-    wine_binary = wine_comp.path if (wine_comp and wine_comp.installed and wine_comp.path) else "wine64"
+    bound_wine = resolve_wine_binary(game.id if game else resolved_prefix, paths, config)
+    wine_binary = bound_wine or (wine_comp.path if (wine_comp and wine_comp.installed and wine_comp.path) else "wine64")
     warnings = list(plan.warnings)
     if not (wine_comp and wine_comp.installed):
         warnings.append(
@@ -177,6 +179,7 @@ def execute_launch(plan: LaunchPlan, dry_run: bool = False, wait: bool = True) -
     if dry_run:
         return 0
 
+    ensure_open_files_limit(524288)
     plan.prefix.last_used = time.time()
     save_prefix_meta(plan.prefix)
 

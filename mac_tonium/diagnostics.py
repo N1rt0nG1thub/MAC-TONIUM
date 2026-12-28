@@ -147,7 +147,7 @@ def format_report_markdown(report: Dict[str, Any]) -> str:
     sys_info = report.get("system", {})
     gpu = sys_info.get("primary_gpu") or {}
     lines = [
-        f"# {report.get('app', 'MAC-TONIUM')} Diagnostic Report v{report.get('version', '2.2.0')}",
+        f"# {report.get('app', 'MAC-TONIUM')} Diagnostic Report v{report.get('version', '2.3.0')}",
         "",
         "## Система",
         f"- **ОС:** {sys_info.get('os_name')} {sys_info.get('os_version')} ({sys_info.get('arch')})",
@@ -191,3 +191,130 @@ def export_diagnostic_report(
     else:
         out.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     return out
+
+
+def run_deep_doctor(
+    profile: SystemProfile,
+    runtimes: Dict[str, RuntimeComponent],
+    paths: Any,
+) -> List[Dict[str, str]]:
+    """Perform deep system health checks (ulimit, permissions, Metal/MoltenVK, prefixes)."""
+    checks: List[Dict[str, str]] = []
+
+    # 1. File descriptor limit (ulimit -n)
+    try:
+        import resource  # type: ignore
+
+        soft, _ = resource.getrlimit(resource.RLIMIT_NOFILE)
+        if soft < 8192:
+            checks.append({
+                "check": "ulimit_nofile",
+                "status": "warn",
+                "detail": f"RLIMIT_NOFILE={soft} (< 8192)",
+                "hint": "MAC-TONIUM автоматически повышает лимит до 524288 при запуске для Esync/Msync.",
+            })
+        else:
+            checks.append({"check": "ulimit_nofile", "status": "ok", "detail": f"RLIMIT_NOFILE={soft}", "hint": ""})
+    except (ImportError, OSError):
+        checks.append({"check": "ulimit_nofile", "status": "info", "detail": "POSIX resource недоступен", "hint": ""})
+
+    # 2. Write permissions on data_dir
+    try:
+        paths.ensure()
+        probe = paths.cache_dir / ".doctor_write_test"
+        probe.write_text("ok", encoding="utf-8")
+        probe.unlink(missing_ok=True)
+        checks.append({"check": "permissions", "status": "ok", "detail": str(paths.data_dir), "hint": ""})
+    except OSError as exc:
+        checks.append({
+            "check": "permissions",
+            "status": "error",
+            "detail": str(exc),
+            "hint": f"Проверьте права записи в {paths.data_dir}",
+        })
+
+    # 3. Metal / MoltenVK conflicts
+    dxmt = runtimes.get("dxmt")
+    mvk = runtimes.get("moltenvk")
+    if profile.primary_gpu and profile.primary_gpu.metal_version == "none":
+        checks.append({
+            "check": "metal_support",
+            "status": "warn",
+            "detail": "Metal API не обнаружен",
+            "hint": "Используйте бэкенд WineD3D (OpenGL).",
+        })
+    elif dxmt and dxmt.installed and mvk and not mvk.installed:
+        checks.append({
+            "check": "moltenvk",
+            "status": "info",
+            "detail": "DXMT активен (Vulkan/MoltenVK не обязателен для DX11)",
+            "hint": "Для DX9/Vulkan игр выполните: mac-tonium runtime update moltenvk",
+        })
+    else:
+        checks.append({"check": "metal_moltenvk", "status": "ok", "detail": "Конфликтов не обнаружено", "hint": ""})
+
+    # 4. Prefix integrity
+    broken_prefixes: List[str] = []
+    if paths.prefixes_dir.exists():
+        for pfx in paths.prefixes_dir.iterdir():
+            if pfx.is_dir() and not (pfx / "drive_c").exists():
+                broken_prefixes.append(pfx.name)
+    if broken_prefixes:
+        checks.append({
+            "check": "prefix_integrity",
+            "status": "warn",
+            "detail": f"Повреждённые префиксы без drive_c: {', '.join(broken_prefixes)}",
+            "hint": "Выполните mac-tonium clean или пересоздайте префикс.",
+        })
+    else:
+        checks.append({"check": "prefix_integrity", "status": "ok", "detail": "Все префиксы целостны", "hint": ""})
+
+    return checks
+
+
+def collect_crash_logs(
+    paths: Any,
+    game_query: Optional[str] = None,
+    output_path: Optional[Path | str] = None,
+    max_lines_per_file: int = 200,
+) -> Dict[str, Any]:
+    """Aggregate Wine/DXMT/DXVK/Metal logs into one structured diagnostic bundle."""
+    logs_dir = Path(paths.logs_dir)
+    if not logs_dir.exists():
+        return {"files": [], "issues": [], "output": None, "content": ""}
+
+    matched_files = sorted(
+        [
+            f
+            for f in logs_dir.glob("*.log")
+            if not game_query or game_query.lower() in f.name.lower()
+        ],
+        key=lambda p: p.stat().st_mtime,
+        reverse=True,
+    )[:10]
+
+    sections: List[str] = []
+    all_issues: List[Dict[str, str]] = []
+    for lf in matched_files:
+        text = lf.read_text(encoding="utf-8", errors="ignore")
+        tail_lines = text.splitlines()[-max_lines_per_file:]
+        sections.append(f"=== {lf.name} ===\n" + "\n".join(tail_lines))
+        for iss in analyze_log_text(text):
+            d = iss.to_dict()
+            d["file"] = lf.name
+            all_issues.append(d)
+
+    bundle_text = "\n\n".join(sections)
+    saved_to: Optional[str] = None
+    if output_path:
+        out = Path(output_path).expanduser().resolve()
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(bundle_text + "\n", encoding="utf-8")
+        saved_to = str(out)
+
+    return {
+        "files": [f.name for f in matched_files],
+        "issues": all_issues,
+        "output": saved_to,
+        "content": bundle_text,
+    }

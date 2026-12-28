@@ -8,6 +8,8 @@ from typing import Dict, List, Optional
 
 VALID_PRESETS = ("balanced", "performance", "competitive", "cinema", "battery", "hackintosh-stable")
 VALID_CONTROLLER_MODES = ("auto", "dualsense", "xbox", "switch", "disabled")
+VALID_HUD_MODES = ("off", "minimal", "full")
+VALID_VSYNC_MODES = ("auto", "on", "off")
 
 
 @dataclass
@@ -94,15 +96,17 @@ TUNING_PRESETS: Dict[str, TuningPreset] = {
     "battery": TuningPreset(
         id="battery",
         title="Батарея / Тихий (MacBook)",
-        description="Лимит 60 FPS + FSR для меньшего нагрева и экономии заряда на ноутбуках.",
-        fps_limit=60,
+        description="Лимит 40 FPS + агрессивный MetalFX/FSR для долгой игры от аккумулятора.",
+        fps_limit=40,
         msync=True,
         esync=True,
         fsr_enabled=True,
         async_shaders=True,
         env={
-            "DXVK_FRAME_RATE": "60",
-            "DXMT_CONFIG": "d3d11.preferredMaxFrameRate=60;",
+            "DXVK_FRAME_RATE": "40",
+            "DXMT_CONFIG": "d3d11.preferredMaxFrameRate=40;",
+            "WINE_FULLSCREEN_FSR_STRENGTH": "3",
+            "DXMT_METALFX_SPATIAL_SWAPCHAIN": "1",
         },
     ),
     "hackintosh-stable": TuningPreset(
@@ -156,8 +160,49 @@ def build_controller_env(mode: str = "auto") -> Dict[str, str]:
         env["SDL_GAMECONTROLLER_USE_BUTTON_LABELS"] = "1"
     else:  # auto
         env["SDL_JOYSTICK_HIDAPI_PS5"] = "1"
+        env["SDL_JOYSTICK_HIDAPI_PS5_RUMBLE"] = "1"
+        env["SDL_JOYSTICK_HIDAPI_PS4"] = "1"
         env["SDL_JOYSTICK_HIDAPI_XBOX"] = "1"
         env["SDL_JOYSTICK_HIDAPI_SWITCH"] = "1"
+    env["WINE_HID_RUMBLE"] = "1"
+    env.setdefault("SDL_GAMECONTROLLER_USE_BUTTON_LABELS", "1")
+    return env
+
+
+def build_hud_env(hud_mode: str = "off") -> Dict[str, str]:
+    """Configure flexible telemetry overlay (--hud minimal | full | off)."""
+    mode = (hud_mode or "off").strip().lower()
+    if mode == "minimal":
+        return {
+            "MTL_HUD_ENABLED": "1",
+            "DXVK_HUD": "fps",
+        }
+    if mode == "full":
+        return {
+            "MTL_HUD_ENABLED": "1",
+            "DXVK_HUD": "fps,frametimes,devinfo,memory,gpuload",
+        }
+    return {
+        "MTL_HUD_ENABLED": "0",
+        "DXVK_HUD": "0",
+    }
+
+
+def build_hdr_vsync_env(hdr_enabled: bool = False, vsync_mode: str = "auto") -> Dict[str, str]:
+    """Configure HDR (Liquid Retina XDR / Studio Display) and vSync profiles."""
+    env: Dict[str, str] = {}
+    if hdr_enabled:
+        env["DXMT_HDR"] = "1"
+        env["MVK_CONFIG_SWAPCHAIN_HDR"] = "1"
+        env["DXVK_HDR"] = "1"
+    vs = (vsync_mode or "auto").strip().lower()
+    if vs == "on":
+        env["WINE_VSYNC"] = "1"
+        env["DXVK_CONFIG"] = "dxgi.syncInterval = 1; d3d9.presentInterval = 1"
+    elif vs == "off":
+        env["WINE_VSYNC"] = "0"
+        env["DXVK_CONFIG"] = "dxgi.syncInterval = 0; d3d9.presentInterval = 0"
+    return env
     return env
 
 

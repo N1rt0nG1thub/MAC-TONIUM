@@ -130,6 +130,18 @@ def reload_builtin_fixes(paths: Optional[Paths] = None) -> List[GameFix]:
     return BUILTIN_FIXES
 
 
+def _github_headers(extra: Optional[Dict[str, str]] = None) -> Dict[str, str]:
+    import os
+
+    headers = {"User-Agent": "MAC-TONIUM-DBSync/1.0"}
+    token = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
+    if token:
+        headers["Authorization"] = f"Bearer {token.strip()}"
+    if extra:
+        headers.update(extra)
+    return headers
+
+
 def sync_recipes_from_github(
     repo: str = "N1rt0nG1thub/MAC-TONIUM",
     branch: str = "main",
@@ -144,10 +156,7 @@ def sync_recipes_from_github(
     if contents_payload is None:
         req = urllib.request.Request(
             api_url,
-            headers={
-                "Accept": "application/vnd.github+json",
-                "User-Agent": "MAC-TONIUM-DBSync/1.0",
-            },
+            headers=_github_headers({"Accept": "application/vnd.github+json"}),
         )
         with urllib.request.urlopen(req, timeout=15) as resp:
             contents_payload = json.loads(resp.read().decode("utf-8"))

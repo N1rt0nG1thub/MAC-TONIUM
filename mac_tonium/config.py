@@ -93,10 +93,16 @@ class Config:
     avx_emulate: bool = True
     retina_mode: bool = False
     fsr_enabled: bool = False
+    hud_mode: str = "off"  # off | minimal | full
+    hdr_enabled: bool = False
+    vsync_mode: str = "auto"  # auto | on | off
     autofix_wasd: bool = True
     autofix_fullscreen: bool = True
     autofix_video: bool = True
     autofix_upscaling: bool = True
+    autofix_audio: bool = True
+    autofix_mouse_window: bool = True
+    autofix_coop_net: bool = False
     tuning_preset: str = "balanced"  # balanced | performance | competitive | battery | hackintosh-stable
     fps_limit: int = 0
     shader_cache_enabled: bool = True

@@ -8,10 +8,14 @@ and required winetricks dependencies (vcrun2019, d3dcompiler_47, d3dx9).
 
 from __future__ import annotations
 
+import hashlib
+import json
 import struct
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
+
+from .config import get_paths
 
 
 IMAGE_DOS_SIGNATURE = 0x5A4D  # "MZ"
@@ -40,6 +44,11 @@ class PEAnalysis:
     def to_dict(self) -> Dict[str, object]:
         return asdict(self)
 
+    @classmethod
+    def from_dict(cls, data: Dict[str, Any]) -> "PEAnalysis":
+        known = {f.name for f in cls.__dataclass_fields__.values()}
+        return cls(**{k: v for k, v in data.items() if k in known})
+
 
 def _rva_to_offset(rva: int, sections: List[Tuple[int, int, int, int]]) -> Optional[int]:
     """Convert an RVA to a raw file offset using COFF section headers."""
@@ -61,16 +70,53 @@ def _read_c_string(data: bytes, offset: int, max_len: int = 256) -> str:
     return data[offset:end].decode("ascii", errors="ignore").strip()
 
 
-def analyze_pe(exe_path: str | Path) -> PEAnalysis:
-    """Parse PE headers & Import Directory from a Windows .exe in pure Python."""
+def _load_pe_cache(cache_path: Path) -> Dict[str, Any]:
+    if not cache_path.exists():
+        return {}
+    try:
+        raw = json.loads(cache_path.read_text(encoding="utf-8"))
+        return raw if isinstance(raw, dict) else {}
+    except (OSError, json.JSONDecodeError):
+        return {}
+
+
+def _save_pe_cache(cache_path: Path, cache: Dict[str, Any]) -> None:
+    try:
+        cache_path.parent.mkdir(parents=True, exist_ok=True)
+        cache_path.write_text(json.dumps(cache, ensure_ascii=False) + "\n", encoding="utf-8")
+    except OSError:
+        pass
+
+
+def analyze_pe(
+    exe_path: str | Path,
+    use_cache: bool = True,
+    cache_file: Optional[Path] = None,
+) -> PEAnalysis:
+    """Parse PE headers & Import Directory from a Windows .exe in pure Python (with SHA-256/mtime cache)."""
     path = Path(exe_path).expanduser()
     if not path.is_file():
         return PEAnalysis()
 
     try:
+        st = path.stat()
         data = path.read_bytes()
     except OSError:
         return PEAnalysis()
+
+    resolved_cache = cache_file or (get_paths().cache_dir / "pe_cache.json")
+    file_key = str(path.resolve())
+    file_sha = hashlib.sha256(data).hexdigest() if use_cache else ""
+    if use_cache:
+        cache = _load_pe_cache(resolved_cache)
+        cached = cache.get(file_key)
+        if (
+            isinstance(cached, dict)
+            and cached.get("sha256") == file_sha
+            and cached.get("mtime") == st.st_mtime
+            and isinstance(cached.get("result"), dict)
+        ):
+            return PEAnalysis.from_dict(cached["result"])
 
     if len(data) < 0x40:
         return PEAnalysis()
@@ -138,7 +184,12 @@ def analyze_pe(exe_path: str | Path) -> PEAnalysis:
                                 imports.append(dll_name)
                         cursor += 20
 
-    return _classify_pe_imports(arch=arch, machine=machine, imports=imports, exe_name=path.name.lower())
+    result = _classify_pe_imports(arch=arch, machine=machine, imports=imports, exe_name=path.name.lower())
+    if use_cache:
+        cache = _load_pe_cache(resolved_cache)
+        cache[file_key] = {"sha256": file_sha, "mtime": st.st_mtime, "size": st.st_size, "result": result.to_dict()}
+        _save_pe_cache(resolved_cache, cache)
+    return result
 
 
 def _classify_pe_imports(

@@ -69,5 +69,23 @@ def apply_common_autofixes(
             env.setdefault("WINE_FULLSCREEN_FSR_STRENGTH", "2")
             applied.append("FSR")
 
+    # 5. Smart window manager & 3D shooter mouse capture (winemac.drv)
+    if config.autofix_mouse_window:
+        env.setdefault("WINEMAC_CAPTURE_CURSOR", "1")
+        env.setdefault("MACTONIUM_MOUSE_WARP", "1")
+        applied.append("winemac-mouse")
+
+    # 6. CoreAudio / AirPods mic & crackle fix
+    if config.autofix_audio:
+        env.setdefault("WINE_COREAUDIO_LATENCY", "10")
+        env.setdefault("MACTONIUM_AUDIO_FIX", "1")
+        applied.append("CoreAudio")
+
+    # 7. Co-op / LAN multiplayer network DLL preset
+    if config.autofix_coop_net:
+        for dll in ("winhttp", "dplayx", "dpnet", "ws2_32"):
+            dll_overrides.setdefault(dll, "n,b")
+        applied.append("coop-net")
+
     if applied:
         notes.append(f"Автофиксы MAC-TONIUM: {', '.join(applied)}.")

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import shutil
 import time
@@ -195,6 +196,23 @@ def list_prefixes(paths: Optional[Paths] = None) -> List[PrefixInfo]:
     return items
 
 
+def _apfs_clone_dir(src: Path, dst: Path) -> bool:
+    """Try APFS Copy-on-Write clone via os.clonefile or `cp -cR` on macOS."""
+    import platform
+    import subprocess
+
+    if platform.system() != "Darwin":
+        return False
+    if hasattr(os, "clonefile"):
+        try:
+            os.clonefile(str(src), str(dst))  # type: ignore[attr-defined]
+            return True
+        except OSError:
+            pass
+    proc = subprocess.run(["cp", "-cR", str(src), str(dst)], capture_output=True, check=False)
+    return proc.returncode == 0
+
+
 def clone_prefix(source_name: str, target_name: str, paths: Optional[Paths] = None) -> PrefixInfo:
     paths = (paths or get_paths()).ensure()
     src = get_prefix(source_name, paths)
@@ -204,7 +222,10 @@ def clone_prefix(source_name: str, target_name: str, paths: Optional[Paths] = No
     dst_dir = paths.prefixes_dir / dst_safe
     if dst_dir.exists():
         raise FileExistsError(f"Целевой префикс '{dst_safe}' уже существует.")
-    shutil.copytree(src.path, dst_dir, symlinks=True)
+    if not _apfs_clone_dir(Path(src.path), dst_dir):
+        if dst_dir.exists():
+            shutil.rmtree(dst_dir, ignore_errors=True)
+        shutil.copytree(src.path, dst_dir, symlinks=True)
     cloned = PrefixInfo.from_dict(src.to_dict())
     cloned.name = dst_safe
     cloned.path = str(dst_dir)
@@ -212,6 +233,30 @@ def clone_prefix(source_name: str, target_name: str, paths: Optional[Paths] = No
     cloned.last_used = 0.0
     save_prefix_meta(cloned)
     return cloned
+
+
+def move_prefix(
+    name: str,
+    dest_root: Path | str,
+    paths: Optional[Paths] = None,
+) -> Dict[str, str]:
+    """Move a heavy prefix to an external SSD and replace it with a symlink."""
+    paths = (paths or get_paths()).ensure()
+    src_dir = get_prefix_dir(name, paths)
+    if not src_dir.exists():
+        raise FileNotFoundError(f"Префикс '{name}' не найден.")
+    if src_dir.is_symlink():
+        raise ValueError(f"Префикс '{name}' уже является симлинком -> {src_dir.resolve()}")
+
+    dest_base = Path(dest_root).expanduser().resolve()
+    dest_base.mkdir(parents=True, exist_ok=True)
+    target_dir = dest_base / src_dir.name
+    if target_dir.exists():
+        raise FileExistsError(f"Целевая папка уже существует: {target_dir}")
+
+    shutil.move(str(src_dir), str(target_dir))
+    os.symlink(str(target_dir), str(src_dir), target_is_directory=True)
+    return {"prefix": src_dir.name, "moved_to": str(target_dir), "symlink": str(src_dir)}
 
 
 def delete_prefix(name: str, paths: Optional[Paths] = None) -> bool:

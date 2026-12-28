@@ -12,10 +12,16 @@ from . import __app_name__, __description__, __version__
 from .anticheat import check_game_anticheat
 from .bundler import create_game_app_bundle, create_launcher_app_bundle
 from .config import Config, VALID_BACKENDS, VALID_WIN_VERSIONS, get_paths, load_config, save_config
-from .diagnostics import analyze_log_file, export_diagnostic_report
+from .diagnostics import (
+    analyze_log_file,
+    collect_crash_logs,
+    export_diagnostic_report,
+    run_deep_doctor,
+)
 from .engine_detect import detect_game_engine
 from .gamedb import add_game, load_library, remove_game, search_fixes, sync_recipes_from_github
 from .hardware import detect_system
+from .installer_helper import run_installer
 from .launcher import execute_launch, prepare_launch
 from .prefixes import (
     clone_prefix,
@@ -23,6 +29,7 @@ from .prefixes import (
     delete_prefix,
     get_prefix,
     list_prefixes,
+    move_prefix,
     prefix_size_mb,
     unix_to_win_path,
     win_to_unix_path,
@@ -35,6 +42,7 @@ from .runtimes import (
     update_all_runtimes,
     update_runtime,
 )
+from .saves import backup_saves, clean_storage, restore_saves
 from .scanners import (
     import_discovered_games,
     scan_epic_library,
@@ -43,9 +51,18 @@ from .scanners import (
     scan_rockstar_library,
     scan_steam_library,
 )
-from .shaders import clear_shader_cache, inspect_shader_caches
+from .setup_wizard import run_setup, self_update
+from .shaders import clear_shader_cache, export_shader_cache, import_shader_cache, inspect_shader_caches
 from .steam_compat import export_steam_compat_tool, inject_native_steam
-from .tuning import VALID_PRESETS, list_tuning_presets
+from .tuning import VALID_HUD_MODES, VALID_PRESETS, VALID_VSYNC_MODES, list_tuning_presets
+from .wine_manager import (
+    SILENT_WINETRICKS_PRESETS,
+    discover_wine_builds,
+    install_dependencies,
+    install_wine_build,
+    run_wine_tool,
+    use_wine_build,
+)
 
 
 def _print_json(data: object) -> None:
@@ -178,11 +195,24 @@ def _cmd_run(args: argparse.Namespace) -> int:
     if extra and extra[0] == "--":
         extra = extra[1:]
 
+    paths = get_paths()
+    cfg = load_config(paths)
+    if getattr(args, "hud", None):
+        cfg.hud_mode = args.hud
+    if getattr(args, "hdr", False):
+        cfg.hdr_enabled = True
+    if getattr(args, "vsync", None):
+        cfg.vsync_mode = args.vsync
+    if getattr(args, "coop_net", False):
+        cfg.autofix_coop_net = True
+
     plan = prepare_launch(
         target=args.target,
         prefix_name=args.prefix,
         backend=args.backend,
         extra_args=extra,
+        paths=paths,
+        config=cfg,
         profile=profile,
         preset=args.preset,
     )
@@ -245,6 +275,11 @@ def _cmd_prefix(args: argparse.Namespace) -> int:
     if args.prefix_cmd == "clone":
         info = clone_prefix(args.source, args.target, paths=paths)
         print(f"Клонирован префикс '{args.source}' → '{info.name}': {info.path}")
+        return 0
+
+    if args.prefix_cmd == "move":
+        res = move_prefix(args.name, args.dest, paths=paths)
+        print(f"Префикс '{res['prefix']}' перенесён в {res['moved_to']} (симлинк: {res['symlink']})")
         return 0
 
     if args.prefix_cmd == "delete":
@@ -453,6 +488,20 @@ def _cmd_shaders(args: argparse.Namespace) -> int:
         removed = clear_shader_cache(game_id=args.game, paths=paths)
         print(f"Очищено файлов шейдерного кэша: {removed}")
         return 0
+    if args.shaders_cmd == "export":
+        res = export_shader_cache(args.archive, game_id=args.game, paths=paths)
+        if args.json:
+            _print_json(res)
+            return 0
+        print(f"Шейдеры экспортированы: {res['archive']} ({res['file_count']} файлов, {res['size_mb']} MB)")
+        return 0
+    if args.shaders_cmd == "import":
+        res = import_shader_cache(args.archive, paths=paths)
+        if args.json:
+            _print_json(res)
+            return 0
+        print(f"Шейдеры импортированы в {res['target']} ({res['imported_entries']} записей)")
+        return 0
     stats = inspect_shader_caches(paths)
     if args.json:
         _print_json([s.to_dict() for s in stats])
@@ -489,6 +538,7 @@ def _cmd_steam_inject(args: argparse.Namespace) -> int:
         steam_root=args.steam_root,
         app_ids=args.app_id,
         enable_global=not args.no_global,
+        restart_steam=getattr(args, "restart_steam", False),
         dry_run=args.dry_run,
     )
     if args.json:
@@ -548,6 +598,122 @@ def _cmd_gui(args: argparse.Namespace) -> int:
     return serve_gui(host=args.host, port=args.port, open_browser=args.open, mock=args.mock)
 
 
+def _cmd_wine(args: argparse.Namespace) -> int:
+    paths = get_paths()
+    config = load_config(paths)
+    if args.wine_cmd == "list":
+        builds = discover_wine_builds(paths, config)
+        if args.json:
+            _print_json([b.to_dict() for b in builds])
+            return 0
+        if not builds:
+            print("Сборки Wine не найдены.")
+            return 0
+        for b in builds:
+            mark = "*" if b.active else " "
+            print(f"  [{mark}] {b.id:<20} {b.source:<14} {b.binary}")
+        return 0
+    if args.wine_cmd == "install":
+        dest = install_wine_build(args.name, args.source, expected_sha256=args.sha256, paths=paths, dry_run=args.dry_run)
+        print(f"{'[dry-run] ' if args.dry_run else ''}Сборка Wine '{args.name}' установлена: {dest}")
+        return 0
+    if args.wine_cmd == "use":
+        res = use_wine_build(args.name, target_game_or_prefix=args.target, paths=paths)
+        print(f"Привязана сборка Wine '{res['build_id']}' для '{res['target']}'.")
+        return 0
+    if args.wine_cmd in ("cfg", "regedit", "taskmgr", "kill"):
+        res = run_wine_tool(args.wine_cmd, prefix_name=args.prefix, paths=paths, config=config, dry_run=args.dry_run)
+        if args.json:
+            _print_json(res)
+        else:
+            print(f"{'[dry-run] ' if args.dry_run else ''}Wine {args.wine_cmd} ({args.prefix}) -> rc={res['returncode']}")
+        return int(res["returncode"])
+    if args.wine_cmd == "deps":
+        res = install_dependencies(args.prefix, args.packages, paths=paths, dry_run=args.dry_run)
+        if args.json:
+            _print_json(res)
+        else:
+            print(f"{'[dry-run] ' if args.dry_run else ''}Winetricks ({', '.join(args.packages)}) -> rc={res['returncode']}")
+        return int(res["returncode"])
+    return 1
+
+
+def _cmd_setup(args: argparse.Namespace) -> int:
+    res = run_setup(
+        skip_runtimes=args.skip_runtimes,
+        skip_steam=args.skip_steam,
+        dry_run=args.dry_run,
+    )
+    if args.json:
+        _print_json(res)
+        return 0
+    print(f"MAC-TONIUM setup ({res['status']}): {res['data_dir']}")
+    return 0
+
+
+def _cmd_self_update(args: argparse.Namespace) -> int:
+    res = self_update(repo=args.repo, branch=args.branch, dry_run=args.dry_run)
+    if args.json:
+        _print_json(res)
+        return 0
+    print(f"MAC-TONIUM self-update ({res['status']}): {res['install_dir']}")
+    return 0
+
+
+def _cmd_saves(args: argparse.Namespace) -> int:
+    paths = get_paths()
+    if args.saves_cmd == "backup":
+        res = backup_saves(prefix_name=args.prefix, use_icloud=args.icloud, paths=paths)
+        if args.json:
+            _print_json(res)
+            return 0
+        print(f"Бэкап сохранений создан: {res['archive']}")
+        return 0
+    if args.saves_cmd == "restore":
+        res = restore_saves(args.archive, prefix_name=args.prefix, paths=paths)
+        if args.json:
+            _print_json(res)
+            return 0
+        print(f"Сохранения восстановлены в префикс '{res['prefix']}' ({res['restored_entries']} записей)")
+        return 0
+    return 1
+
+
+def _cmd_clean(args: argparse.Namespace) -> int:
+    res = clean_storage(paths=get_paths(), dry_run=args.dry_run)
+    if args.json:
+        _print_json(res)
+        return 0
+    print(f"{'[dry-run] ' if args.dry_run else ''}Очищено: cache={len(res['cache_cleaned'])}, shaders={len(res['empty_shader_caches'])}, prefixes={len(res['orphaned_prefixes'])}")
+    return 0
+
+
+def _cmd_install(args: argparse.Namespace) -> int:
+    res = run_installer(
+        installer_exe=args.setup_exe,
+        prefix_name=args.prefix,
+        silent=args.silent,
+        dry_run=args.dry_run,
+    )
+    if args.json:
+        _print_json(res)
+        return 0
+    inst = res["installer"]
+    print(f"Установщик ({inst['installer_type']}): {inst['notes']}")
+    return int(res["returncode"])
+
+
+def _cmd_logs(args: argparse.Namespace) -> int:
+    res = collect_crash_logs(get_paths(), game_query=args.game, output_path=args.out)
+    if args.json:
+        _print_json(res)
+        return 0
+    print(f"Собрано логов: {len(res['files'])}, найдено проблем: {len(res['issues'])}")
+    if res.get("output"):
+        print(f"Сохранено в: {res['output']}")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="mac-tonium",
@@ -574,6 +740,10 @@ def build_parser() -> argparse.ArgumentParser:
     p_run.add_argument("-p", "--prefix", help="Имя префикса (bottle)")
     p_run.add_argument("-b", "--backend", choices=VALID_BACKENDS, help="Графический бэкенд")
     p_run.add_argument("--preset", choices=VALID_PRESETS, help="Пресет производительности")
+    p_run.add_argument("--hud", choices=VALID_HUD_MODES, help="Оверлей телеметрии (minimal | full | off)")
+    p_run.add_argument("--hdr", action="store_true", help="Включить HDR (XDR / Studio Display)")
+    p_run.add_argument("--vsync", choices=VALID_VSYNC_MODES, help="Профиль vSync")
+    p_run.add_argument("--coop-net", action="store_true", help="Сетевой патч для кооператива/LAN")
     p_run.add_argument("--dry-run", action="store_true", help="Показать план запуска без выполнения")
     p_run.add_argument("--detach", action="store_true", help="Запустить в фоне")
     p_run.add_argument("--json", action="store_true", help="Вывести план запуска в JSON")
@@ -596,9 +766,13 @@ def build_parser() -> argparse.ArgumentParser:
     p_pc.add_argument("--notes")
     p_pc.add_argument("--force", action="store_true")
 
-    p_pcl = sp_pfx.add_parser("clone", help="Клонировать префикс")
+    p_pcl = sp_pfx.add_parser("clone", help="Клонировать префикс (APFS CoW)")
     p_pcl.add_argument("source")
     p_pcl.add_argument("target")
+
+    p_pmv = sp_pfx.add_parser("move", help="Перенести префикс на внешний SSD с симлинком")
+    p_pmv.add_argument("name")
+    p_pmv.add_argument("dest")
 
     p_pd = sp_pfx.add_parser("delete", help="Удалить префикс")
     p_pd.add_argument("name")
@@ -678,6 +852,13 @@ def build_parser() -> argparse.ArgumentParser:
     p_shl.add_argument("--json", action="store_true")
     p_shc = sp_sh.add_parser("clear", help="Очистить кэш")
     p_shc.add_argument("--game", help="Очистить только кэш конкретной игры")
+    p_she = sp_sh.add_parser("export", help="Экспортировать кэш шейдеров в .tar.gz")
+    p_she.add_argument("archive")
+    p_she.add_argument("--game", help="Только для конкретной игры")
+    p_she.add_argument("--json", action="store_true")
+    p_shi = sp_sh.add_parser("import", help="Импортировать кэш шейдеров из .tar.gz")
+    p_shi.add_argument("archive")
+    p_shi.add_argument("--json", action="store_true")
     p_sh.set_defaults(func=_cmd_shaders)
 
     # analyze
@@ -696,6 +877,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_si.add_argument("--steam-root", help="Путь к папке Steam")
     p_si.add_argument("--app-id", action="append", help="Конкретный Steam AppID для привязки")
     p_si.add_argument("--no-global", action="store_true", help="Не включать глобальный CompatToolMapping=0")
+    p_si.add_argument("--restart-steam", action="store_true", help="Мягко перезапустить Steam на macOS")
     p_si.add_argument("--dry-run", action="store_true")
     p_si.add_argument("--json", action="store_true")
     p_si.set_defaults(func=_cmd_steam_inject)
@@ -724,6 +906,82 @@ def build_parser() -> argparse.ArgumentParser:
     p_pr = sub.add_parser("presets", help="Показать пресеты производительности")
     p_pr.add_argument("--json", action="store_true")
     p_pr.set_defaults(func=_cmd_presets)
+
+    # wine
+    p_wn = sub.add_parser("wine", help="Управление сборками Wine и утилитами префикса")
+    sp_wn = p_wn.add_subparsers(dest="wine_cmd", required=True)
+    p_wnl = sp_wn.add_parser("list", help="Список установленных сборок Wine")
+    p_wnl.add_argument("--json", action="store_true")
+    p_wni = sp_wn.add_parser("install", help="Установить сборку Wine")
+    p_wni.add_argument("name")
+    p_wni.add_argument("source")
+    p_wni.add_argument("--sha256")
+    p_wni.add_argument("--dry-run", action="store_true")
+    p_wnu = sp_wn.add_parser("use", help="Привязать сборку Wine к игре или префиксу")
+    p_wnu.add_argument("name")
+    p_wnu.add_argument("--target", default="default")
+    for _tool in ("cfg", "regedit", "taskmgr", "kill"):
+        _pt = sp_wn.add_parser(_tool, help=f"Запустить {_tool} для префикса")
+        _pt.add_argument("-p", "--prefix", default="default")
+        _pt.add_argument("--dry-run", action="store_true")
+        _pt.add_argument("--json", action="store_true")
+    p_wnd = sp_wn.add_parser("deps", help="Тихая установка зависимостей (winetricks)")
+    p_wnd.add_argument("packages", nargs="+", help=f"Пакеты (напр. {', '.join(SILENT_WINETRICKS_PRESETS[:5])})")
+    p_wnd.add_argument("-p", "--prefix", default="default")
+    p_wnd.add_argument("--dry-run", action="store_true")
+    p_wnd.add_argument("--json", action="store_true")
+    p_wn.set_defaults(func=_cmd_wine)
+
+    # setup
+    p_sup = sub.add_parser("setup", help="Мастер быстрой настройки (Rosetta 2, рантаймы, Gatekeeper, Steam)")
+    p_sup.add_argument("--skip-runtimes", action="store_true")
+    p_sup.add_argument("--skip-steam", action="store_true")
+    p_sup.add_argument("--dry-run", action="store_true")
+    p_sup.add_argument("--json", action="store_true")
+    p_sup.set_defaults(func=_cmd_setup)
+
+    # self-update
+    p_su = sub.add_parser("self-update", help="Обновить MAC-TONIUM с GitHub с сохранением префиксов и рецептов")
+    p_su.add_argument("--repo", default="N1rt0nG1thub/MAC-TONIUM")
+    p_su.add_argument("--branch", default="main")
+    p_su.add_argument("--dry-run", action="store_true")
+    p_su.add_argument("--json", action="store_true")
+    p_su.set_defaults(func=_cmd_self_update)
+
+    # saves
+    p_sv = sub.add_parser("saves", help="Резервное копирование и восстановление сохранений")
+    sp_sv = p_sv.add_subparsers(dest="saves_cmd", required=True)
+    p_svb = sp_sv.add_parser("backup", help="Создать бэкап сохранений префикса")
+    p_svb.add_argument("-p", "--prefix", default="default")
+    p_svb.add_argument("--icloud", action="store_true", help="Сохранить в iCloud Drive")
+    p_svb.add_argument("--json", action="store_true")
+    p_svr = sp_sv.add_parser("restore", help="Восстановить сохранения из архива")
+    p_svr.add_argument("archive")
+    p_svr.add_argument("-p", "--prefix", default="default")
+    p_svr.add_argument("--json", action="store_true")
+    p_sv.set_defaults(func=_cmd_saves)
+
+    # clean
+    p_cln = sub.add_parser("clean", help="Очистить старые рантаймы, битые кэши и временные файлы")
+    p_cln.add_argument("--dry-run", action="store_true")
+    p_cln.add_argument("--json", action="store_true")
+    p_cln.set_defaults(func=_cmd_clean)
+
+    # install
+    p_ins = sub.add_parser("install", help="Умный запуск сторонних установщиков (Inno Setup, NSIS, GOG)")
+    p_ins.add_argument("setup_exe", help="Путь к setup.exe")
+    p_ins.add_argument("-p", "--prefix", default="default")
+    p_ins.add_argument("--silent", action="store_true")
+    p_ins.add_argument("--dry-run", action="store_true")
+    p_ins.add_argument("--json", action="store_true")
+    p_ins.set_defaults(func=_cmd_install)
+
+    # logs
+    p_lg = sub.add_parser("logs", help="Собрать логи Wine/DXMT/DXVK/Metal в один отчёт")
+    p_lg.add_argument("--game", help="Фильтр по названию игры")
+    p_lg.add_argument("--out", help="Сохранить объединённый лог в файл")
+    p_lg.add_argument("--json", action="store_true")
+    p_lg.set_defaults(func=_cmd_logs)
 
     # gui
     p_gui = sub.add_parser("gui", help="Запустить графический лаунчер MAC-TONIUM (localhost)")

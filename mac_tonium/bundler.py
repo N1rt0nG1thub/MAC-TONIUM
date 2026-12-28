@@ -35,6 +35,7 @@ def build_info_plist(
     executable_name: str,
     bundle_id: Optional[str] = None,
     version: str = "1.0.0",
+    accept_exe_drop: bool = False,
 ) -> bytes:
     """Serialize a valid macOS Info.plist using stdlib plistlib."""
     plist_data: Dict[str, object] = {
@@ -52,6 +53,14 @@ def build_info_plist(
         "NSHighResolutionCapable": True,
         "NSSupportsAutomaticGraphicsSwitching": True,
     }
+    if accept_exe_drop:
+        plist_data["CFBundleDocumentTypes"] = [
+            {
+                "CFBundleTypeName": "Windows Executable",
+                "CFBundleTypeExtensions": ["exe", "msi"],
+                "CFBundleTypeRole": "Viewer",
+            }
+        ]
     return plistlib.dumps(plist_data)
 
 
@@ -119,14 +128,20 @@ def create_launcher_app_bundle(output_path: Path | str) -> Path:
     resources_dir.mkdir(parents=True, exist_ok=True)
 
     (contents / "Info.plist").write_bytes(
-        build_info_plist("MAC-TONIUM", "MAC-TONIUM", bundle_id="io.mactonium.launcher")
+        build_info_plist("MAC-TONIUM", "MAC-TONIUM", bundle_id="io.mactonium.launcher", accept_exe_drop=True)
     )
 
     script = (
         "#!/usr/bin/env bash\n"
-        "# MAC-TONIUM GUI Launcher\n"
+        "# MAC-TONIUM GUI & Drag-and-Drop .exe Launcher\n"
         "set -euo pipefail\n"
         'export PATH="/opt/homebrew/bin:/usr/local/bin:$HOME/.local/bin:$PATH"\n'
+        'if [ $# -ge 1 ] && [ -f "$1" ]; then\n'
+        '  if command -v mac-tonium >/dev/null 2>&1; then\n'
+        '    exec mac-tonium run "$1"\n'
+        "  fi\n"
+        '  exec python3 -m mac_tonium run "$1"\n'
+        "fi\n"
         'if command -v mac-tonium >/dev/null 2>&1; then\n'
         '  exec mac-tonium gui --open\n'
         "fi\n"

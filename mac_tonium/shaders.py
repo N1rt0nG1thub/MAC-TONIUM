@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 import shutil
+import tarfile
 from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import Dict, List, Optional
+from typing import Any, Dict, List, Optional
 
 from .config import Paths, get_paths
 
@@ -108,3 +109,72 @@ def clear_shader_cache(game_id: Optional[str] = None, paths: Optional[Paths] = N
     removed = _measure_dir(target, game_id or "total").file_count
     shutil.rmtree(target)
     return removed
+
+
+def export_shader_cache(
+    output_archive: Path | str,
+    game_id: Optional[str] = None,
+    paths: Optional[Paths] = None,
+) -> Dict[str, Any]:
+    """Export compiled shader cache (all or per-game) into a portable .tar.gz archive."""
+    root = get_shader_cache_root(paths)
+    safe_game = (
+        "".join(c if c.isalnum() or c in "-_." else "_" for c in game_id)[:64]
+        if game_id
+        else None
+    )
+    src = (root / safe_game) if safe_game else root
+    src.mkdir(parents=True, exist_ok=True)
+    out = Path(output_archive).expanduser().resolve()
+    out.parent.mkdir(parents=True, exist_ok=True)
+
+    stats = _measure_dir(src, safe_game or "total")
+    with tarfile.open(out, "w:gz") as tf:
+        arcname = safe_game or "shaders"
+        tf.add(src, arcname=arcname)
+
+    return {
+        "archive": str(out),
+        "scope": stats.scope,
+        "file_count": stats.file_count,
+        "size_mb": stats.size_mb,
+    }
+
+
+def import_shader_cache(
+    input_archive: Path | str,
+    paths: Optional[Paths] = None,
+) -> Dict[str, Any]:
+    """Import a portable shader cache .tar.gz archive into local shader cache root."""
+    inp = Path(input_archive).expanduser().resolve()
+    if not inp.exists():
+        raise FileNotFoundError(f"Shader cache archive not found: {inp}")
+
+    root = get_shader_cache_root(paths)
+    root.mkdir(parents=True, exist_ok=True)
+    dest_resolved = root.resolve()
+
+    with tarfile.open(inp, "r:*") as tf:
+        members = tf.getmembers()
+        for member in members:
+            target = (root / member.name).resolve()
+            if dest_resolved not in target.parents and target != dest_resolved:
+                raise ValueError(f"Unsafe path in shader archive: {member.name}")
+        tf.extractall(root)
+
+    # Normalize if archive had top-level "shaders/" folder
+    nested = root / "shaders"
+    if nested.exists() and nested.is_dir():
+        for child in nested.iterdir():
+            dst = root / child.name
+            if child.is_dir():
+                shutil.copytree(child, dst, dirs_exist_ok=True)
+            else:
+                shutil.copy2(child, dst)
+        shutil.rmtree(nested)
+
+    return {
+        "archive": str(inp),
+        "target": str(root),
+        "imported_entries": len(members),
+    }

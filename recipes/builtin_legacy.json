@@ -1,0 +1,1328 @@
+[
+  {
+    "id": "cyberpunk-2077",
+    "title": "Cyberpunk 2077",
+    "exe_patterns": [
+      "cyberpunk2077.exe"
+    ],
+    "rating": "gold",
+    "recommended_backend": "d3dmetal",
+    "hackintosh_backend": "dxmt",
+    "prefer_dx12": true,
+    "dll_overrides": {},
+    "winetricks": [
+      "vcrun2022"
+    ],
+    "env": {},
+    "launch_args": [
+      "--launcher-skip"
+    ],
+    "notes": "На Apple Silicon используйте D3DMetal (DX12). На AMD Hackintosh — DXMT с Metal 3."
+  },
+  {
+    "id": "elden-ring",
+    "title": "Elden Ring",
+    "exe_patterns": [
+      "eldenring.exe"
+    ],
+    "rating": "gold",
+    "recommended_backend": "d3dmetal",
+    "hackintosh_backend": "dxvk",
+    "prefer_dx12": true,
+    "dll_overrides": {},
+    "winetricks": [
+      "vcrun2022"
+    ],
+    "env": {},
+    "launch_args": [],
+    "notes": "Античит EasyAntiCheat требует оффлайн-режима. На Apple Silicon работает плавно через D3DMetal."
+  },
+  {
+    "id": "witcher-3",
+    "title": "The Witcher 3: Wild Hunt",
+    "exe_patterns": [
+      "witcher3.exe"
+    ],
+    "rating": "platinum",
+    "recommended_backend": "dxmt",
+    "hackintosh_backend": "dxmt",
+    "prefer_dx12": false,
+    "dll_overrides": {},
+    "winetricks": [
+      "vcrun2019",
+      "d3dcompiler_47"
+    ],
+    "env": {},
+    "launch_args": [
+      "--launcher-skip"
+    ],
+    "notes": "Классическая DX11-версия показывает отличный FPS на DXMT (как на M-серии, так и на RX 6000)."
+  },
+  {
+    "id": "gta-v",
+    "title": "Grand Theft Auto V",
+    "exe_patterns": [
+      "gta5.exe",
+      "playgtav.exe"
+    ],
+    "rating": "silver",
+    "recommended_backend": "dxmt",
+    "hackintosh_backend": "dxvk",
+    "prefer_dx12": false,
+    "dll_overrides": {},
+    "winetricks": [
+      "vcrun2019",
+      "d3dcompiler_47"
+    ],
+    "env": {},
+    "launch_args": [],
+    "notes": "Сюжетный режим стабилен. Онлайн может быть ограничен античитом BattlEye."
+  },
+  {
+    "id": "skyrim-se",
+    "title": "The Elder Scrolls V: Skyrim SE",
+    "exe_patterns": [
+      "skyrimse.exe",
+      "skse64_loader.exe"
+    ],
+    "rating": "platinum",
+    "recommended_backend": "dxmt",
+    "hackintosh_backend": "dxmt",
+    "prefer_dx12": false,
+    "dll_overrides": {
+      "xaudio2_7": "n,b"
+    },
+    "winetricks": [
+      "vcrun2022",
+      "xact"
+    ],
+    "env": {},
+    "launch_args": [],
+    "notes": "Используйте xaudio2_7=n,b для чистого звука без треска на CoreAudio."
+  },
+  {
+    "id": "bg3",
+    "title": "Baldur's Gate 3",
+    "exe_patterns": [
+      "bg3.exe",
+      "bg3_dx11.exe"
+    ],
+    "rating": "platinum",
+    "recommended_backend": "dxmt",
+    "hackintosh_backend": "dxmt",
+    "prefer_dx12": false,
+    "dll_overrides": {},
+    "winetricks": [],
+    "env": {},
+    "launch_args": [
+      "--skip-launcher"
+    ],
+    "notes": "Для Windows-сборки выбирайте DX11-исполняемый файл (bg3_dx11.exe) с DXMT."
+  },
+  {
+    "id": "cs2",
+    "title": "Counter-Strike 2",
+    "exe_patterns": [
+      "cs2.exe"
+    ],
+    "rating": "bronze",
+    "recommended_backend": "dxmt",
+    "hackintosh_backend": "dxvk",
+    "prefer_dx12": false,
+    "dll_overrides": {},
+    "winetricks": [
+      "vcrun2022"
+    ],
+    "env": {},
+    "launch_args": [
+      "-novid",
+      "-nojoy",
+      "-dx11"
+    ],
+    "notes": "На Apple Silicon используйте DXMT с режимом -dx11 (на Hackintosh — DXVK). Возможны ограничения VAC и просадки FPS."
+  },
+  {
+    "id": "fallout-4",
+    "title": "Fallout 4",
+    "exe_patterns": [
+      "fallout4.exe",
+      "f4se_loader.exe"
+    ],
+    "rating": "gold",
+    "recommended_backend": "dxmt",
+    "hackintosh_backend": "dxmt",
+    "prefer_dx12": false,
+    "dll_overrides": {
+      "xaudio2_7": "n,b"
+    },
+    "winetricks": [
+      "vcrun2019",
+      "xact"
+    ],
+    "env": {},
+    "launch_args": [],
+    "notes": "Фикс звука xaudio2_7=n,b устраняет пропадание диалогов."
+  },
+  {
+    "id": "rdr2",
+    "title": "Red Dead Redemption 2",
+    "exe_patterns": [
+      "rdr2.exe"
+    ],
+    "rating": "silver",
+    "recommended_backend": "d3dmetal",
+    "hackintosh_backend": "dxvk",
+    "prefer_dx12": true,
+    "dll_overrides": {},
+    "winetricks": [
+      "vcrun2022"
+    ],
+    "env": {},
+    "launch_args": [],
+    "notes": "На Apple Silicon — D3DMetal (DX12). Требуется macOS 14+ и минимум 16 ГБ RAM."
+  },
+  {
+    "id": "dark-souls-3",
+    "title": "Dark Souls III",
+    "exe_patterns": [
+      "darksoulsiii.exe"
+    ],
+    "rating": "platinum",
+    "recommended_backend": "dxmt",
+    "hackintosh_backend": "dxmt",
+    "prefer_dx12": false,
+    "dll_overrides": {},
+    "winetricks": [
+      "vcrun2019",
+      "d3dcompiler_47"
+    ],
+    "env": {},
+    "launch_args": [],
+    "notes": "Стабильные 60 FPS через DXMT и на Apple Silicon, и на AMD Hackintosh."
+  },
+  {
+    "id": "hollow-knight",
+    "title": "Hollow Knight",
+    "exe_patterns": [
+      "hollow knight.exe",
+      "hollowknight.exe"
+    ],
+    "rating": "platinum",
+    "recommended_backend": "dxmt",
+    "hackintosh_backend": "dxvk",
+    "prefer_dx12": false,
+    "dll_overrides": {},
+    "winetricks": [],
+    "env": {},
+    "launch_args": [],
+    "notes": "Лёгкая Unity-игра: работает идеально на любом железе, включая Intel iGPU."
+  },
+  {
+    "id": "hades",
+    "title": "Hades",
+    "exe_patterns": [
+      "hades.exe"
+    ],
+    "rating": "platinum",
+    "recommended_backend": "dxmt",
+    "hackintosh_backend": "dxvk",
+    "prefer_dx12": false,
+    "dll_overrides": {},
+    "winetricks": [],
+    "env": {},
+    "launch_args": [],
+    "notes": "Отлично работает через DXMT и DXVK-macOS с MSync."
+  },
+  {
+    "id": "stardew-valley",
+    "title": "Stardew Valley",
+    "exe_patterns": [
+      "stardew valley.exe",
+      "stardewvalley.exe"
+    ],
+    "rating": "platinum",
+    "recommended_backend": "wined3d",
+    "hackintosh_backend": "wined3d",
+    "prefer_dx12": false,
+    "dll_overrides": {},
+    "winetricks": [],
+    "env": {},
+    "launch_args": [],
+    "notes": "Хорошо запускается даже через встроенный WineD3D OpenGL."
+  },
+  {
+    "id": "factorio",
+    "title": "Factorio",
+    "exe_patterns": [
+      "factorio.exe"
+    ],
+    "rating": "platinum",
+    "recommended_backend": "dxvk",
+    "hackintosh_backend": "dxvk",
+    "prefer_dx12": false,
+    "dll_overrides": {},
+    "winetricks": [],
+    "env": {},
+    "launch_args": [],
+    "notes": "Минимальная нагрузка на GPU, стабилен на macOS и Hackintosh."
+  },
+  {
+    "id": "terraria",
+    "title": "Terraria",
+    "exe_patterns": [
+      "terraria.exe"
+    ],
+    "rating": "platinum",
+    "recommended_backend": "wined3d",
+    "hackintosh_backend": "wined3d",
+    "prefer_dx12": false,
+    "dll_overrides": {},
+    "winetricks": [
+      "dotnet48"
+    ],
+    "env": {},
+    "launch_args": [],
+    "notes": "Может потребоваться .NET/XNA в префиксе для старых сборок."
+  },
+  {
+    "id": "diablo-iv",
+    "title": "Diablo IV",
+    "exe_patterns": [
+      "diablo iv.exe"
+    ],
+    "rating": "gold",
+    "recommended_backend": "d3dmetal",
+    "hackintosh_backend": "dxvk",
+    "prefer_dx12": true,
+    "dll_overrides": {},
+    "winetricks": [
+      "vcrun2022"
+    ],
+    "env": {},
+    "launch_args": [],
+    "notes": "На Apple Silicon используйте D3DMetal (DX12). Рекомендуется 16+ ГБ RAM и пресет balanced."
+  },
+  {
+    "id": "starfield",
+    "title": "Starfield",
+    "exe_patterns": [
+      "starfield.exe"
+    ],
+    "rating": "silver",
+    "recommended_backend": "d3dmetal",
+    "hackintosh_backend": "dxvk",
+    "prefer_dx12": true,
+    "dll_overrides": {},
+    "winetricks": [
+      "vcrun2022"
+    ],
+    "env": {},
+    "launch_args": [],
+    "notes": "Требуется macOS 14+ и D3DMetal на Apple Silicon. На Hackintosh возможны ограничения DX12."
+  },
+  {
+    "id": "hogwarts-legacy",
+    "title": "Hogwarts Legacy",
+    "exe_patterns": [
+      "hogwartslegacy.exe"
+    ],
+    "rating": "gold",
+    "recommended_backend": "d3dmetal",
+    "hackintosh_backend": "dxmt",
+    "prefer_dx12": true,
+    "dll_overrides": {},
+    "winetricks": [
+      "vcrun2022"
+    ],
+    "env": {},
+    "launch_args": [],
+    "notes": "Стабильно работает с D3DMetal (M-серия) и пресетом performance для сглаживания статтеров."
+  },
+  {
+    "id": "subnautica",
+    "title": "Subnautica",
+    "exe_patterns": [
+      "subnautica.exe"
+    ],
+    "rating": "platinum",
+    "recommended_backend": "dxmt",
+    "hackintosh_backend": "dxmt",
+    "prefer_dx12": false,
+    "dll_overrides": {},
+    "winetricks": [],
+    "env": {},
+    "launch_args": [],
+    "notes": "Лёгкая Unity-игра с отличным FPS на DXMT и на macOS, и на AMD Hackintosh."
+  },
+  {
+    "id": "sekiro",
+    "title": "Sekiro: Shadows Die Twice",
+    "exe_patterns": [
+      "sekiro.exe"
+    ],
+    "rating": "platinum",
+    "recommended_backend": "dxmt",
+    "hackintosh_backend": "dxmt",
+    "prefer_dx12": false,
+    "dll_overrides": {},
+    "winetricks": [
+      "vcrun2019",
+      "d3dcompiler_47"
+    ],
+    "env": {},
+    "launch_args": [],
+    "notes": "Отлично держит 60 FPS через DXMT с MSync и поддержкой DualSense / Xbox геймпадов."
+  },
+  {
+    "id": "fortnite",
+    "title": "Fortnite",
+    "exe_patterns": [
+      "fortniteclient-win64-shipping.exe",
+      "fortnite.exe"
+    ],
+    "rating": "bronze",
+    "recommended_backend": "d3dmetal",
+    "hackintosh_backend": "dxvk",
+    "prefer_dx12": true,
+    "dll_overrides": {},
+    "winetricks": [
+      "vcrun2022"
+    ],
+    "env": {},
+    "launch_args": [
+      "-nohmd",
+      "-nosplash"
+    ],
+    "notes": "Ядерные античиты EasyAntiCheat / BattlEye блокируют онлайн-матчи под Wine/macOS. Запуск возможен только в целях проверки клиента или через облачный гейминг."
+  },
+  {
+    "id": "rust",
+    "title": "Rust",
+    "exe_patterns": [
+      "rustclient.exe",
+      "rust.exe"
+    ],
+    "rating": "bronze",
+    "recommended_backend": "dxmt",
+    "hackintosh_backend": "dxvk",
+    "prefer_dx12": false,
+    "dll_overrides": {},
+    "winetricks": [
+      "vcrun2022"
+    ],
+    "env": {},
+    "launch_args": [
+      "-force-d3d11"
+    ],
+    "notes": "Официальные серверы с EasyAntiCheat недоступны под Wine. Возможна игра только на серверах без EAC либо нативная сборка."
+  },
+  {
+    "id": "teardown",
+    "title": "Teardown",
+    "exe_patterns": [
+      "teardown.exe"
+    ],
+    "rating": "gold",
+    "recommended_backend": "dxmt",
+    "hackintosh_backend": "dxvk",
+    "prefer_dx12": false,
+    "dll_overrides": {},
+    "winetricks": [
+      "vcrun2022"
+    ],
+    "env": {},
+    "launch_args": [],
+    "notes": "Использует OpenGL/DX11; рекомендуется DXMT (Apple Silicon) или DXVK (Hackintosh)."
+  },
+  {
+    "id": "peak",
+    "title": "PEAK",
+    "exe_patterns": [
+      "peak.exe"
+    ],
+    "rating": "silver",
+    "recommended_backend": "dxmt",
+    "hackintosh_backend": "dxvk",
+    "prefer_dx12": false,
+    "dll_overrides": {},
+    "winetricks": [
+      "vcrun2022"
+    ],
+    "env": {},
+    "launch_args": [],
+    "notes": "Попробуйте DXMT на Apple Silicon или DXVK-macOS на Hackintosh."
+  },
+  {
+    "id": "hello-neighbor",
+    "title": "Hello Neighbor",
+    "exe_patterns": [
+      "helloneighbor-win64-shipping.exe",
+      "helloneighbor.exe"
+    ],
+    "rating": "platinum",
+    "recommended_backend": "dxmt",
+    "hackintosh_backend": "dxmt",
+    "prefer_dx12": false,
+    "dll_overrides": {},
+    "winetricks": [
+      "vcrun2019"
+    ],
+    "env": {},
+    "launch_args": [],
+    "notes": "Unreal Engine 4 (DX11) отлично работает через DXMT."
+  },
+  {
+    "id": "csgo",
+    "title": "Counter-Strike: Global Offensive",
+    "exe_patterns": [
+      "csgo.exe"
+    ],
+    "rating": "gold",
+    "recommended_backend": "dxvk",
+    "hackintosh_backend": "dxvk",
+    "prefer_dx12": false,
+    "dll_overrides": {},
+    "winetricks": [],
+    "env": {},
+    "launch_args": [
+      "-novid",
+      "-nojoy"
+    ],
+    "notes": "Legacy-клиент CS:GO (DX9/DX11) хорошо запускается через DXVK-macOS."
+  },
+  {
+    "id": "grapples-galore",
+    "title": "Grapples Galore",
+    "exe_patterns": [
+      "grapplesgalore.exe"
+    ],
+    "rating": "gold",
+    "recommended_backend": "dxmt",
+    "hackintosh_backend": "dxvk",
+    "prefer_dx12": false,
+    "dll_overrides": {},
+    "winetricks": [],
+    "env": {},
+    "launch_args": [],
+    "notes": "Лёгкая Unity-игра, хорошо работает на DXMT и DXVK."
+  },
+  {
+    "id": "where-winds-meet",
+    "title": "Where Winds Meet",
+    "exe_patterns": [
+      "wherewindsmeet.exe"
+    ],
+    "rating": "silver",
+    "recommended_backend": "d3dmetal",
+    "hackintosh_backend": "dxvk",
+    "prefer_dx12": true,
+    "dll_overrides": {},
+    "winetricks": [
+      "vcrun2022"
+    ],
+    "env": {},
+    "launch_args": [],
+    "notes": "На Apple Silicon рекомендуется D3DMetal (DX12); проверьте ограничения античита."
+  },
+  {
+    "id": "ultimate-custom-night",
+    "title": "Ultimate Custom Night",
+    "exe_patterns": [
+      "ultimate custom night.exe",
+      "ucn.exe"
+    ],
+    "rating": "platinum",
+    "recommended_backend": "wined3d",
+    "hackintosh_backend": "wined3d",
+    "prefer_dx12": false,
+    "dll_overrides": {},
+    "winetricks": [],
+    "env": {},
+    "launch_args": [],
+    "notes": "2D-игра на Clickteam Fusion — стабильно работает даже через WineD3D."
+  },
+  {
+    "id": "hello-neighbor-alpha-2",
+    "title": "Hello Neighbor Alpha 2",
+    "exe_patterns": [
+      "hn_alpha2.exe",
+      "alpha2.exe"
+    ],
+    "rating": "platinum",
+    "recommended_backend": "dxmt",
+    "hackintosh_backend": "dxmt",
+    "prefer_dx12": false,
+    "dll_overrides": {},
+    "winetricks": [
+      "vcrun2019"
+    ],
+    "env": {},
+    "launch_args": [],
+    "notes": "Ранний билд UE4, плавно работает через DXMT."
+  },
+  {
+    "id": "hello-neighbor-2-alpha-1-5",
+    "title": "Hello Neighbor 2 Alpha 1.5",
+    "exe_patterns": [
+      "helloneighbor2-win64-shipping.exe",
+      "helloneighbor2.exe"
+    ],
+    "rating": "gold",
+    "recommended_backend": "dxmt",
+    "hackintosh_backend": "dxmt",
+    "prefer_dx12": false,
+    "dll_overrides": {},
+    "winetricks": [
+      "vcrun2022"
+    ],
+    "env": {},
+    "launch_args": [],
+    "notes": "UE4 DX11 — оптимален бэкенд DXMT с MSync."
+  },
+  {
+    "id": "hello-neighbor-alpha-1",
+    "title": "Hello Neighbor Alpha 1",
+    "exe_patterns": [
+      "hn_alpha1.exe",
+      "alpha1.exe"
+    ],
+    "rating": "platinum",
+    "recommended_backend": "dxmt",
+    "hackintosh_backend": "dxmt",
+    "prefer_dx12": false,
+    "dll_overrides": {},
+    "winetricks": [
+      "vcrun2019"
+    ],
+    "env": {},
+    "launch_args": [],
+    "notes": "Ранний билд UE4, плавно работает через DXMT."
+  },
+  {
+    "id": "aion-2",
+    "title": "AION 2",
+    "exe_patterns": [
+      "aion2.exe"
+    ],
+    "rating": "bronze",
+    "recommended_backend": "d3dmetal",
+    "hackintosh_backend": "dxvk",
+    "prefer_dx12": true,
+    "dll_overrides": {},
+    "winetricks": [
+      "vcrun2022"
+    ],
+    "env": {},
+    "launch_args": [],
+    "notes": "MMORPG на UE5: возможны ограничения античита и требования к D3DMetal (macOS 14+)."
+  },
+  {
+    "id": "apex-legends",
+    "title": "Apex Legends",
+    "exe_patterns": [
+      "r5apex.exe",
+      "r5apex_dx12.exe"
+    ],
+    "rating": "bronze",
+    "recommended_backend": "dxmt",
+    "hackintosh_backend": "dxvk",
+    "prefer_dx12": false,
+    "dll_overrides": {},
+    "winetricks": [
+      "vcrun2022"
+    ],
+    "env": {},
+    "launch_args": [],
+    "notes": "Ядерный античит EasyAntiCheat блокирует онлайн-матчи под Wine/macOS. Используйте GeForce NOW или Windows."
+  },
+  {
+    "id": "hello-neighbor-pre-alpha",
+    "title": "Hello Neighbor Pre-Alpha",
+    "exe_patterns": [
+      "hn_prealpha.exe",
+      "prealpha.exe"
+    ],
+    "rating": "platinum",
+    "recommended_backend": "dxmt",
+    "hackintosh_backend": "dxmt",
+    "prefer_dx12": false,
+    "dll_overrides": {},
+    "winetricks": [
+      "vcrun2019"
+    ],
+    "env": {},
+    "launch_args": [],
+    "notes": "Ранний билд UE4, плавно работает через DXMT."
+  },
+  {
+    "id": "once-human",
+    "title": "Once Human",
+    "exe_patterns": [
+      "once_human.exe",
+      "oncehuman.exe"
+    ],
+    "rating": "silver",
+    "recommended_backend": "d3dmetal",
+    "hackintosh_backend": "dxvk",
+    "prefer_dx12": true,
+    "dll_overrides": {},
+    "winetricks": [
+      "vcrun2022"
+    ],
+    "env": {},
+    "launch_args": [],
+    "notes": "На Apple Silicon используйте D3DMetal; возможны ограничения античита в онлайне."
+  },
+  {
+    "id": "world-of-tanks",
+    "title": "World of Tanks",
+    "exe_patterns": [
+      "worldoftanks.exe"
+    ],
+    "rating": "gold",
+    "recommended_backend": "dxmt",
+    "hackintosh_backend": "dxvk",
+    "prefer_dx12": false,
+    "dll_overrides": {},
+    "winetricks": [
+      "vcrun2022",
+      "d3dcompiler_47"
+    ],
+    "env": {},
+    "launch_args": [],
+    "notes": "Стабильно работает на DX11 через DXMT (Apple Silicon) или DXVK (Hackintosh)."
+  },
+  {
+    "id": "pony-island",
+    "title": "Pony Island",
+    "exe_patterns": [
+      "ponyisland.exe"
+    ],
+    "rating": "platinum",
+    "recommended_backend": "wined3d",
+    "hackintosh_backend": "wined3d",
+    "prefer_dx12": false,
+    "dll_overrides": {},
+    "winetricks": [],
+    "env": {},
+    "launch_args": [],
+    "notes": "Лёгкая Unity 2D-игра, отлично работает на любом железе."
+  },
+  {
+    "id": "graveyard-keeper",
+    "title": "Graveyard Keeper",
+    "exe_patterns": [
+      "graveyard keeper.exe",
+      "graveyardkeeper.exe"
+    ],
+    "rating": "platinum",
+    "recommended_backend": "dxmt",
+    "hackintosh_backend": "dxvk",
+    "prefer_dx12": false,
+    "dll_overrides": {},
+    "winetricks": [],
+    "env": {},
+    "launch_args": [],
+    "notes": "Стабильные 60 FPS через DXMT и DXVK."
+  },
+  {
+    "id": "house-flipper",
+    "title": "House Flipper",
+    "exe_patterns": [
+      "houseflipper.exe"
+    ],
+    "rating": "platinum",
+    "recommended_backend": "dxmt",
+    "hackintosh_backend": "dxvk",
+    "prefer_dx12": false,
+    "dll_overrides": {},
+    "winetricks": [
+      "vcrun2019"
+    ],
+    "env": {},
+    "launch_args": [],
+    "notes": "Unity DX11 — хорошо идёт через DXMT."
+  },
+  {
+    "id": "thief-gold",
+    "title": "Thief Gold",
+    "exe_patterns": [
+      "thief.exe"
+    ],
+    "rating": "gold",
+    "recommended_backend": "dxvk",
+    "hackintosh_backend": "dxvk",
+    "prefer_dx12": false,
+    "dll_overrides": {},
+    "winetricks": [],
+    "env": {},
+    "launch_args": [],
+    "notes": "Классическая игра: для старого Direct3D используйте DXVK-macOS или WineD3D."
+  },
+  {
+    "id": "amazing-american-circus",
+    "title": "The Amazing American Circus",
+    "exe_patterns": [
+      "the amazing american circus.exe"
+    ],
+    "rating": "platinum",
+    "recommended_backend": "dxmt",
+    "hackintosh_backend": "dxvk",
+    "prefer_dx12": false,
+    "dll_overrides": {},
+    "winetricks": [],
+    "env": {},
+    "launch_args": [],
+    "notes": "Карточная игра с минимальной нагрузкой на GPU."
+  },
+  {
+    "id": "counter-strike-source",
+    "title": "Counter-Strike: Source",
+    "exe_patterns": [
+      "cstrike_win64.exe",
+      "css.exe"
+    ],
+    "rating": "platinum",
+    "recommended_backend": "dxvk",
+    "hackintosh_backend": "dxvk",
+    "prefer_dx12": false,
+    "dll_overrides": {},
+    "winetricks": [],
+    "env": {},
+    "launch_args": [
+      "-novid",
+      "-nojoy"
+    ],
+    "notes": "Отлично работает через DXVK-macOS (Source Engine DX9)."
+  },
+  {
+    "id": "16bit-trader",
+    "title": "16bit Trader",
+    "exe_patterns": [
+      "16bit trader.exe",
+      "16bittrader.exe"
+    ],
+    "rating": "platinum",
+    "recommended_backend": "wined3d",
+    "hackintosh_backend": "wined3d",
+    "prefer_dx12": false,
+    "dll_overrides": {},
+    "winetricks": [],
+    "env": {},
+    "launch_args": [],
+    "notes": "Лёгкая 2D-стратегия, запускается без доп. фиксов."
+  },
+  {
+    "id": "tomb-raider-chronicles",
+    "title": "Tomb Raider: Chronicles (2000)",
+    "exe_patterns": [
+      "pctomb5.exe"
+    ],
+    "rating": "gold",
+    "recommended_backend": "wined3d",
+    "hackintosh_backend": "wined3d",
+    "prefer_dx12": false,
+    "dll_overrides": {},
+    "winetricks": [],
+    "env": {},
+    "launch_args": [],
+    "notes": "Классическая DX7/8-игра: стабильнее всего через WineD3D."
+  },
+  {
+    "id": "garrys-mod",
+    "title": "Garry's Mod",
+    "exe_patterns": [
+      "gmod.exe"
+    ],
+    "rating": "platinum",
+    "recommended_backend": "dxvk",
+    "hackintosh_backend": "dxvk",
+    "prefer_dx12": false,
+    "dll_overrides": {},
+    "winetricks": [],
+    "env": {},
+    "launch_args": [
+      "-novid",
+      "-nojoy"
+    ],
+    "notes": "Отличный FPS на 64-битной ветке через DXVK-macOS + MSync."
+  },
+  {
+    "id": "idle-champions",
+    "title": "Idle Champions of the Forgotten Realms",
+    "exe_patterns": [
+      "idledragons.exe"
+    ],
+    "rating": "platinum",
+    "recommended_backend": "dxmt",
+    "hackintosh_backend": "dxvk",
+    "prefer_dx12": false,
+    "dll_overrides": {},
+    "winetricks": [],
+    "env": {},
+    "launch_args": [],
+    "notes": "Unity-игра, низкое потребление GPU."
+  },
+  {
+    "id": "bongo-cat",
+    "title": "Bongo Cat",
+    "exe_patterns": [
+      "bongo cat.exe",
+      "bongocat.exe"
+    ],
+    "rating": "platinum",
+    "recommended_backend": "wined3d",
+    "hackintosh_backend": "wined3d",
+    "prefer_dx12": false,
+    "dll_overrides": {},
+    "winetricks": [],
+    "env": {},
+    "launch_args": [],
+    "notes": "Минимальные системные требования."
+  },
+  {
+    "id": "the-red-solstice",
+    "title": "The Red Solstice",
+    "exe_patterns": [
+      "theredsolstice.exe"
+    ],
+    "rating": "gold",
+    "recommended_backend": "dxvk",
+    "hackintosh_backend": "dxvk",
+    "prefer_dx12": false,
+    "dll_overrides": {},
+    "winetricks": [
+      "vcrun2015"
+    ],
+    "env": {},
+    "launch_args": [],
+    "notes": "Рекомендуется DXVK-macOS и пресет balanced."
+  },
+  {
+    "id": "mortal-kombat-komplete",
+    "title": "Mortal Kombat Komplete Edition",
+    "exe_patterns": [
+      "mkke.exe"
+    ],
+    "rating": "gold",
+    "recommended_backend": "dxvk",
+    "hackintosh_backend": "dxvk",
+    "prefer_dx12": false,
+    "dll_overrides": {},
+    "winetricks": [
+      "vcrun2015",
+      "d3dcompiler_47"
+    ],
+    "env": {},
+    "launch_args": [],
+    "notes": "DX9-файтинг: стабильные 60 FPS через DXVK-macOS."
+  },
+  {
+    "id": "clicker-heroes",
+    "title": "Clicker Heroes",
+    "exe_patterns": [
+      "clicker heroes.exe",
+      "clickerheroes.exe"
+    ],
+    "rating": "platinum",
+    "recommended_backend": "wined3d",
+    "hackintosh_backend": "wined3d",
+    "prefer_dx12": false,
+    "dll_overrides": {},
+    "winetricks": [],
+    "env": {},
+    "launch_args": [],
+    "notes": "Работает на любом железе через WineD3D."
+  },
+  {
+    "id": "team-fortress-2",
+    "title": "Team Fortress 2",
+    "exe_patterns": [
+      "tf_win64.exe",
+      "tf2.exe"
+    ],
+    "rating": "platinum",
+    "recommended_backend": "dxvk",
+    "hackintosh_backend": "dxvk",
+    "prefer_dx12": false,
+    "dll_overrides": {},
+    "winetricks": [],
+    "env": {},
+    "launch_args": [
+      "-novid",
+      "-nojoy"
+    ],
+    "notes": "64-битный клиент TF2 стабилен на DXVK-macOS с MSync."
+  },
+  {
+    "id": "binary-domain",
+    "title": "Binary Domain",
+    "exe_patterns": [
+      "binarydomain.exe"
+    ],
+    "rating": "gold",
+    "recommended_backend": "dxvk",
+    "hackintosh_backend": "dxvk",
+    "prefer_dx12": false,
+    "dll_overrides": {},
+    "winetricks": [
+      "vcrun2015"
+    ],
+    "env": {},
+    "launch_args": [],
+    "notes": "Шутер на DX9 — используйте DXVK-macOS."
+  },
+  {
+    "id": "mountain",
+    "title": "Mountain",
+    "exe_patterns": [
+      "mountain.exe"
+    ],
+    "rating": "platinum",
+    "recommended_backend": "wined3d",
+    "hackintosh_backend": "wined3d",
+    "prefer_dx12": false,
+    "dll_overrides": {},
+    "winetricks": [],
+    "env": {},
+    "launch_args": [],
+    "notes": "Минимальная нагрузка, отлично работает на встроенном WineD3D."
+  },
+  {
+    "id": "mad-max",
+    "title": "Mad Max",
+    "exe_patterns": [
+      "madmax.exe"
+    ],
+    "rating": "platinum",
+    "recommended_backend": "dxmt",
+    "hackintosh_backend": "dxmt",
+    "prefer_dx12": false,
+    "dll_overrides": {},
+    "winetricks": [
+      "vcrun2015",
+      "d3dcompiler_47"
+    ],
+    "env": {},
+    "launch_args": [],
+    "notes": "Отлично оптимизированная DX11-игра — плавный FPS на DXMT."
+  },
+  {
+    "id": "stalker-clear-sky",
+    "title": "S.T.A.L.K.E.R.: Clear Sky",
+    "exe_patterns": [
+      "xrengine.exe"
+    ],
+    "rating": "gold",
+    "recommended_backend": "dxvk",
+    "hackintosh_backend": "dxvk",
+    "prefer_dx12": false,
+    "dll_overrides": {},
+    "winetricks": [
+      "d3dcompiler_47",
+      "vcrun2015"
+    ],
+    "env": {},
+    "launch_args": [],
+    "notes": "Используйте статическое или DX10-освещение через DXVK-macOS."
+  },
+  {
+    "id": "witcher-1-ee",
+    "title": "The Witcher: Enhanced Edition",
+    "exe_patterns": [
+      "witcher.exe"
+    ],
+    "rating": "platinum",
+    "recommended_backend": "dxvk",
+    "hackintosh_backend": "dxvk",
+    "prefer_dx12": false,
+    "dll_overrides": {},
+    "winetricks": [
+      "d3dx9"
+    ],
+    "env": {},
+    "launch_args": [],
+    "notes": "DX9-классика, стабильно работает через DXVK-macOS."
+  },
+  {
+    "id": "007-legends",
+    "title": "007 Legends",
+    "exe_patterns": [
+      "007legends.exe"
+    ],
+    "rating": "silver",
+    "recommended_backend": "dxvk",
+    "hackintosh_backend": "dxvk",
+    "prefer_dx12": false,
+    "dll_overrides": {},
+    "winetricks": [
+      "vcrun2015",
+      "d3dx9"
+    ],
+    "env": {},
+    "launch_args": [],
+    "notes": "Рекомендуется DXVK-macOS (DX9)."
+  },
+  {
+    "id": "base-defense",
+    "title": "Base Defense",
+    "exe_patterns": [
+      "basedefense.exe"
+    ],
+    "rating": "platinum",
+    "recommended_backend": "wined3d",
+    "hackintosh_backend": "wined3d",
+    "prefer_dx12": false,
+    "dll_overrides": {},
+    "winetricks": [],
+    "env": {},
+    "launch_args": [],
+    "notes": "Лёгкая инди-игра, работает без доп. настроек."
+  },
+  {
+    "id": "double-action-boogaloo",
+    "title": "Double Action: Boogaloo",
+    "exe_patterns": [
+      "doubleaction.exe"
+    ],
+    "rating": "gold",
+    "recommended_backend": "dxvk",
+    "hackintosh_backend": "dxvk",
+    "prefer_dx12": false,
+    "dll_overrides": {},
+    "winetricks": [],
+    "env": {},
+    "launch_args": [
+      "-novid"
+    ],
+    "notes": "Source Engine игра — используйте DXVK-macOS."
+  },
+  {
+    "id": "world-of-guns",
+    "title": "World of Guns: Gun Disassembly",
+    "exe_patterns": [
+      "disassembly.exe",
+      "worldofguns.exe"
+    ],
+    "rating": "platinum",
+    "recommended_backend": "dxmt",
+    "hackintosh_backend": "dxvk",
+    "prefer_dx12": false,
+    "dll_overrides": {},
+    "winetricks": [],
+    "env": {},
+    "launch_args": [],
+    "notes": "Unity-проект с хорошей совместимостью на DXMT и DXVK."
+  },
+  {
+    "id": "orion-prelude",
+    "title": "ORION: Prelude",
+    "exe_patterns": [
+      "oriongame.exe"
+    ],
+    "rating": "gold",
+    "recommended_backend": "dxvk",
+    "hackintosh_backend": "dxvk",
+    "prefer_dx12": false,
+    "dll_overrides": {},
+    "winetricks": [
+      "vcrun2015"
+    ],
+    "env": {},
+    "launch_args": [],
+    "notes": "Unreal Engine 3 (DX9) — оптимален DXVK-macOS."
+  },
+  {
+    "id": "red-faction-guerrilla",
+    "title": "Red Faction: Guerrilla Steam Edition",
+    "exe_patterns": [
+      "rfg.exe"
+    ],
+    "rating": "gold",
+    "recommended_backend": "dxvk",
+    "hackintosh_backend": "dxvk",
+    "prefer_dx12": false,
+    "dll_overrides": {},
+    "winetricks": [
+      "vcrun2015",
+      "d3dcompiler_47"
+    ],
+    "env": {},
+    "launch_args": [],
+    "notes": "Стабильно работает через DXVK-macOS."
+  },
+  {
+    "id": "brutal-legend",
+    "title": "Brütal Legend",
+    "exe_patterns": [
+      "brutallegend.exe"
+    ],
+    "rating": "platinum",
+    "recommended_backend": "dxvk",
+    "hackintosh_backend": "dxvk",
+    "prefer_dx12": false,
+    "dll_overrides": {},
+    "winetricks": [],
+    "env": {},
+    "launch_args": [],
+    "notes": "Плавно идёт через DXVK-macOS с MSync."
+  },
+  {
+    "id": "painkiller-black",
+    "title": "Painkiller: Black Edition",
+    "exe_patterns": [
+      "painkiller.exe"
+    ],
+    "rating": "platinum",
+    "recommended_backend": "dxvk",
+    "hackintosh_backend": "dxvk",
+    "prefer_dx12": false,
+    "dll_overrides": {},
+    "winetricks": [],
+    "env": {},
+    "launch_args": [],
+    "notes": "Классический DX9-шутер — отлично работает через DXVK-macOS."
+  },
+  {
+    "id": "assassins-creed-brotherhood",
+    "title": "Assassin's Creed Brotherhood",
+    "exe_patterns": [
+      "acbsp.exe"
+    ],
+    "rating": "gold",
+    "recommended_backend": "dxvk",
+    "hackintosh_backend": "dxvk",
+    "prefer_dx12": false,
+    "dll_overrides": {},
+    "winetricks": [
+      "vcrun2015",
+      "d3dx9"
+    ],
+    "env": {},
+    "launch_args": [],
+    "notes": "Рекомендуется DXVK-macOS (DX9) и MSync."
+  },
+  {
+    "id": "serious-sam-hd-tse",
+    "title": "Serious Sam HD: The Second Encounter",
+    "exe_patterns": [
+      "samhd_tse.exe"
+    ],
+    "rating": "platinum",
+    "recommended_backend": "dxvk",
+    "hackintosh_backend": "dxvk",
+    "prefer_dx12": false,
+    "dll_overrides": {},
+    "winetricks": [],
+    "env": {},
+    "launch_args": [],
+    "notes": "Отлично работает через DXVK-macOS."
+  },
+  {
+    "id": "lego-worlds",
+    "title": "LEGO Worlds",
+    "exe_patterns": [
+      "lego_worlds_dx11.exe",
+      "lego_worlds.exe"
+    ],
+    "rating": "gold",
+    "recommended_backend": "dxmt",
+    "hackintosh_backend": "dxvk",
+    "prefer_dx12": false,
+    "dll_overrides": {},
+    "winetricks": [
+      "vcrun2015",
+      "d3dcompiler_47"
+    ],
+    "env": {},
+    "launch_args": [],
+    "notes": "Используйте DX11-бинарник (`lego_worlds_dx11.exe`) с DXMT."
+  },
+  {
+    "id": "dead-island-epidemic",
+    "title": "Dead Island: Epidemic",
+    "exe_patterns": [
+      "deadislandepidemic.exe"
+    ],
+    "rating": "bronze",
+    "recommended_backend": "dxvk",
+    "hackintosh_backend": "dxvk",
+    "prefer_dx12": false,
+    "dll_overrides": {},
+    "winetricks": [],
+    "env": {},
+    "launch_args": [],
+    "notes": "Официальные серверы игры закрыты; профиль оставлен для архивной совместимости."
+  },
+  {
+    "id": "realrtcw",
+    "title": "RealRTCW",
+    "exe_patterns": [
+      "realrtcw.x64.exe",
+      "realrtcw.exe"
+    ],
+    "rating": "platinum",
+    "recommended_backend": "wined3d",
+    "hackintosh_backend": "wined3d",
+    "prefer_dx12": false,
+    "dll_overrides": {},
+    "winetricks": [],
+    "env": {},
+    "launch_args": [],
+    "notes": "OpenGL-мод Return to Castle Wolfenstein — отлично работает через WineD3D."
+  },
+  {
+    "id": "postal-2",
+    "title": "POSTAL 2",
+    "exe_patterns": [
+      "postal2.exe"
+    ],
+    "rating": "platinum",
+    "recommended_backend": "dxvk",
+    "hackintosh_backend": "dxvk",
+    "prefer_dx12": false,
+    "dll_overrides": {},
+    "winetricks": [],
+    "env": {},
+    "launch_args": [],
+    "notes": "Классическая игра на UE2 — высокий FPS на DXVK-macOS."
+  },
+  {
+    "id": "fear-3",
+    "title": "F.E.A.R. 3",
+    "exe_patterns": [
+      "f.e.a.r. 3.exe",
+      "fear3.exe"
+    ],
+    "rating": "gold",
+    "recommended_backend": "dxvk",
+    "hackintosh_backend": "dxvk",
+    "prefer_dx12": false,
+    "dll_overrides": {},
+    "winetricks": [
+      "vcrun2015",
+      "d3dcompiler_47"
+    ],
+    "env": {},
+    "launch_args": [],
+    "notes": "Хорошо работает на DX9/DX11 через DXVK-macOS."
+  },
+  {
+    "id": "overlord-2",
+    "title": "Overlord II",
+    "exe_patterns": [
+      "overlord2.exe"
+    ],
+    "rating": "gold",
+    "recommended_backend": "dxvk",
+    "hackintosh_backend": "dxvk",
+    "prefer_dx12": false,
+    "dll_overrides": {},
+    "winetricks": [
+      "d3dx9"
+    ],
+    "env": {},
+    "launch_args": [],
+    "notes": "Классическая DX9-игра — стабильна через DXVK-macOS."
+  }
+]

@@ -13,7 +13,8 @@ from .anticheat import check_game_anticheat
 from .bundler import create_game_app_bundle, create_launcher_app_bundle
 from .config import Config, VALID_BACKENDS, VALID_WIN_VERSIONS, get_paths, load_config, save_config
 from .diagnostics import analyze_log_file, export_diagnostic_report
-from .gamedb import add_game, load_library, remove_game, search_fixes
+from .engine_detect import detect_game_engine
+from .gamedb import add_game, load_library, remove_game, search_fixes, sync_recipes_from_github
 from .hardware import detect_system
 from .launcher import execute_launch, prepare_launch
 from .prefixes import (
@@ -26,15 +27,24 @@ from .prefixes import (
     unix_to_win_path,
     win_to_unix_path,
 )
-from .runtimes import RUNTIME_MANIFEST, discover_runtimes, install_runtime_archive
+from .runtimes import (
+    RUNTIME_MANIFEST,
+    UPDATABLE_RUNTIMES,
+    discover_runtimes,
+    install_runtime_archive,
+    update_all_runtimes,
+    update_runtime,
+)
 from .scanners import (
     import_discovered_games,
+    scan_epic_library,
     scan_folder,
     scan_heroic_library,
+    scan_rockstar_library,
     scan_steam_library,
 )
 from .shaders import clear_shader_cache, inspect_shader_caches
-from .steam_compat import export_steam_compat_tool
+from .steam_compat import export_steam_compat_tool, inject_native_steam
 from .tuning import VALID_PRESETS, list_tuning_presets
 
 
@@ -109,18 +119,20 @@ def _cmd_check_game(args: argparse.Namespace) -> int:
     exe_path = game.exe_path if game else args.target
     title = game.title if game else args.target
     fix = match_game_fix(exe_path, title=title)
+    eng = detect_game_engine(exe_path)
     ac = check_game_anticheat(exe_path, fix_id=fix.id if fix else None)
 
     backend = (
         (fix.hackintosh_backend if profile.is_hackintosh else fix.recommended_backend)
         if fix
-        else profile.recommended_backend
+        else (eng.hackintosh_backend if profile.is_hackintosh else eng.recommended_backend)
     )
     winetricks = list(fix.winetricks) if fix else []
     payload = {
         "target": args.target,
         "matched_fix": fix.id if fix else None,
         "rating": fix.rating if fix else "unknown",
+        "detected_engine": eng.to_dict(),
         "recommended_backend": backend,
         "winetricks": winetricks,
         "winetricks_command": f"winetricks {' '.join(winetricks)}" if winetricks else None,
@@ -132,7 +144,8 @@ def _cmd_check_game(args: argparse.Namespace) -> int:
         return 0
 
     print(f"=== Проверка совместимости: {title} ===")
-    print(f"Профиль:       {fix.id if fix else 'не найден'} (рейтинг: {payload['rating']})")
+    print(f"Профиль:       {fix.id if fix else 'автодетект (не в ручной базе)'} (рейтинг: {payload['rating']})")
+    print(f"Движок / API:  {eng.engine} ({eng.dx_version.upper()})")
     print(f"Бэкенд:        {backend.upper()} ({profile.platform_kind})")
     if winetricks:
         print(f"Зависимости:   winetricks {' '.join(winetricks)}")
@@ -286,6 +299,23 @@ def _cmd_runtime(args: argparse.Namespace) -> int:
         print(f"{prefix}Компонент '{args.component}' установлен в: {target}")
         return 0
 
+    if args.runtime_cmd == "update":
+        comp = getattr(args, "component", None)
+        if comp and comp != "all":
+            results = [update_runtime(comp, paths=paths, dry_run=args.dry_run)]
+        else:
+            results = update_all_runtimes(paths=paths, dry_run=args.dry_run)
+        if args.json:
+            _print_json(results)
+            return 0
+        for item in results:
+            if item.get("status") == "error":
+                print(f"  [ERR] {item.get('component')}: {item.get('error')}", file=sys.stderr)
+            else:
+                tag = "[dry-run] " if item.get("dry_run") else ""
+                print(f"  {tag}[OK] {item.get('component')} ({item.get('version')}) -> {item.get('installed_path')}")
+        return 0 if all(r.get("status") != "error" for r in results) else 1
+
     return 1
 
 
@@ -388,6 +418,10 @@ def _cmd_scan(args: argparse.Namespace) -> int:
         found.extend(scan_steam_library(Path(args.path) if args.path and args.source == "steam" else None))
     if args.source in ("all", "heroic"):
         found.extend(scan_heroic_library(Path(args.path) if args.path and args.source == "heroic" else None))
+    if args.source in ("all", "epic"):
+        found.extend(scan_epic_library(Path(args.path) if args.path and args.source == "epic" else None))
+    if args.source in ("all", "rockstar"):
+        found.extend(scan_rockstar_library(Path(args.path) if args.path and args.source == "rockstar" else None))
     if args.source == "folder":
         if not args.path:
             print("Укажите --path для сканирования папки.", file=sys.stderr)
@@ -448,6 +482,54 @@ def _cmd_steam_compat(args: argparse.Namespace) -> int:
     print(f"Экспортирован Steam Play compatibility tool: {target}")
     print("Перезапустите Steam и выберите «MAC-TONIUM» в настройках совместимости игры.")
     return 0
+
+
+def _cmd_steam_inject(args: argparse.Namespace) -> int:
+    res = inject_native_steam(
+        steam_root=args.steam_root,
+        app_ids=args.app_id,
+        enable_global=not args.no_global,
+        dry_run=args.dry_run,
+    )
+    if args.json:
+        _print_json(res)
+        return 0
+    prefix = "[dry-run] " if res.get("dry_run") else ""
+    print(f"{prefix}Нативный Steam инъектирован: {res['compat_dir']}")
+    print(f"  config.vdf: {res['config_vdf']}")
+    print(f"  AppID привязаны: {', '.join(res['injected_app_ids'])}")
+    return 0
+
+
+def _cmd_db(args: argparse.Namespace) -> int:
+    paths = get_paths()
+    if args.db_cmd == "sync":
+        res = sync_recipes_from_github(
+            repo=args.repo,
+            branch=args.branch,
+            paths=paths,
+            dry_run=args.dry_run,
+        )
+        if args.json:
+            _print_json(res)
+            return 0
+        prefix = "[dry-run] " if res.get("dry_run") else ""
+        print(f"{prefix}Синхронизация базы рецептов ({res['repo']}@{res['branch']}): {res['recipes_dir']}")
+        if not res.get("dry_run"):
+            print(f"  Обновлено файлов: {len(res['synced_files'])}, рецептов: {res['synced_recipes']}, всего в базе: {res['total_loaded']}")
+        return 0
+
+    if args.db_cmd == "list":
+        fixes = search_fixes(args.query or "", paths=paths)
+        if args.json:
+            _print_json([f.to_dict() for f in fixes])
+            return 0
+        print(f"Всего рецептов: {len(fixes)}")
+        for f in fixes:
+            print(f"  {f.id:<26} {f.title:<32} [{f.rating}] ({f.recommended_backend})")
+        return 0
+
+    return 1
 
 
 def _cmd_presets(args: argparse.Namespace) -> int:
@@ -537,6 +619,10 @@ def build_parser() -> argparse.ArgumentParser:
     p_ri.add_argument("source", help="Локальный путь или HTTPS URL")
     p_ri.add_argument("--sha256", help="Ожидаемый SHA-256 хэш")
     p_ri.add_argument("--dry-run", action="store_true")
+    p_ru = sp_rt.add_parser("update", help="Скачать и обновить рантаймы из GitHub Releases")
+    p_ru.add_argument("component", nargs="?", default="all", choices=["all", *UPDATABLE_RUNTIMES])
+    p_ru.add_argument("--dry-run", action="store_true")
+    p_ru.add_argument("--json", action="store_true")
     p_rt.set_defaults(func=_cmd_runtime)
 
     # games
@@ -577,8 +663,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_b.set_defaults(func=_cmd_bundle)
 
     # scan
-    p_sc = sub.add_parser("scan", help="Автопоиск игр в Steam, Heroic или локальной папке")
-    p_sc.add_argument("--source", choices=("all", "steam", "heroic", "folder"), default="all")
+    p_sc = sub.add_parser("scan", help="Автопоиск игр в Steam, Heroic, Epic, Rockstar или папке")
+    p_sc.add_argument("--source", choices=("all", "steam", "heroic", "epic", "rockstar", "folder"), default="all")
     p_sc.add_argument("--path", help="Путь для сканирования")
     p_sc.add_argument("-p", "--prefix", default="default")
     p_sc.add_argument("--import", dest="do_import", action="store_true", help="Импортировать найденные игры")
@@ -604,6 +690,28 @@ def build_parser() -> argparse.ArgumentParser:
     p_stm = sub.add_parser("steam-compat", help="Экспортировать MAC-TONIUM в Steam compatibilitytools.d")
     p_stm.add_argument("-o", "--output", help="Кастомный путь вывода")
     p_stm.set_defaults(func=_cmd_steam_compat)
+
+    # steam-inject
+    p_si = sub.add_parser("steam-inject", help="Интегрировать MAC-TONIUM в нативный клиент Steam на macOS")
+    p_si.add_argument("--steam-root", help="Путь к папке Steam")
+    p_si.add_argument("--app-id", action="append", help="Конкретный Steam AppID для привязки")
+    p_si.add_argument("--no-global", action="store_true", help="Не включать глобальный CompatToolMapping=0")
+    p_si.add_argument("--dry-run", action="store_true")
+    p_si.add_argument("--json", action="store_true")
+    p_si.set_defaults(func=_cmd_steam_inject)
+
+    # db
+    p_db = sub.add_parser("db", help="Управление базой рецептов игр (recipes/*.json)")
+    sp_db = p_db.add_subparsers(dest="db_cmd", required=True)
+    p_dbs = sp_db.add_parser("sync", help="Синхронизировать рецепты с GitHub")
+    p_dbs.add_argument("--repo", default="N1rt0nG1thub/MAC-TONIUM", help="GitHub репозиторий (owner/repo)")
+    p_dbs.add_argument("--branch", default="main", help="Ветка репозитория")
+    p_dbs.add_argument("--dry-run", action="store_true")
+    p_dbs.add_argument("--json", action="store_true")
+    p_dbl = sp_db.add_parser("list", help="Показать загруженные рецепты")
+    p_dbl.add_argument("query", nargs="?")
+    p_dbl.add_argument("--json", action="store_true")
+    p_db.set_defaults(func=_cmd_db)
 
     # check-game
     p_cg = sub.add_parser("check-game", help="Проверить игру на античит, бэкенд и зависимости")

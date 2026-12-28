@@ -170,7 +170,7 @@ class PrefixAndGameTests(unittest.TestCase):
         assert fix is not None
         self.assertEqual(fix.id, "witcher-3")
         self.assertGreaterEqual(len(search_fixes("skyrim")), 1)
-        self.assertEqual(len(search_fixes("")), 73)
+        self.assertGreaterEqual(len(search_fixes("")), 150)
         sekiro_fix = match_game_fix(r"C:\Games\Sekiro\sekiro.exe")
         self.assertIsNotNone(sekiro_fix)
         assert sekiro_fix is not None
@@ -380,7 +380,7 @@ class V2TechnologyTests(unittest.TestCase):
             out_md = Path(tmp) / "report.md"
             export_diagnostic_report(out_md, mock_profile("hackintosh-amd"), {}, Config(), log_issues=issues)
             md_text = out_md.read_text(encoding="utf-8")
-            self.assertIn("Diagnostic Report v2.2.0", md_text)
+            self.assertIn("Diagnostic Report v", md_text)
             self.assertIn("MISSING_VCRUN", md_text)
 
     def test_steam_compat_exporter(self) -> None:
@@ -417,6 +417,183 @@ class V2TechnologyTests(unittest.TestCase):
         self.assertEqual(data["matched_fix"], "cs2")
         self.assertEqual(data["recommended_backend"], "dxmt")
         self.assertEqual(data["anticheat"]["status"], "partial")
+
+
+class V24NewFeaturesTests(unittest.TestCase):
+    @staticmethod
+    def _build_minimal_pe(is_64bit: bool, dll_names: list[str]) -> bytes:
+        import struct
+
+        e_lfanew = 0x80
+        opt_size = 0xF0 if is_64bit else 0xE0
+        sec_offset = e_lfanew + 4 + 20 + opt_size
+        raw_ptr = 0x200
+        virt_addr = 0x1000
+
+        # Build .idata payload: N+1 IMAGE_IMPORT_DESCRIPTORs (20 bytes each), followed by DLL strings
+        desc_size = (len(dll_names) + 1) * 20
+        str_cursor = virt_addr + desc_size
+        descriptors = bytearray()
+        strings = bytearray()
+        for dll in dll_names:
+            raw_name = dll.encode("ascii") + b"\x00"
+            descriptors.extend(struct.pack("<IIIII", 0, 0, 0, str_cursor, 0))
+            strings.extend(raw_name)
+            str_cursor += len(raw_name)
+        descriptors.extend(b"\x00" * 20)
+        idata = bytes(descriptors + strings)
+
+        buf = bytearray(raw_ptr + len(idata))
+        struct.pack_into("<H", buf, 0, 0x5A4D)  # MZ
+        struct.pack_into("<I", buf, 0x3C, e_lfanew)
+        struct.pack_into("<I", buf, e_lfanew, 0x00004550)  # PE\0\0
+
+        machine = 0x8664 if is_64bit else 0x014C
+        struct.pack_into("<HHIIIHH", buf, e_lfanew + 4, machine, 1, 0, 0, 0, opt_size, 0x0102)
+
+        opt_off = e_lfanew + 24
+        struct.pack_into("<H", buf, opt_off, 0x20B if is_64bit else 0x10B)
+        num_rva_off = opt_off + (108 if is_64bit else 92)
+        data_dir_off = opt_off + (112 if is_64bit else 96)
+        struct.pack_into("<I", buf, num_rva_off, 16)
+        # Import Directory = index 1
+        struct.pack_into("<II", buf, data_dir_off + 8, virt_addr, desc_size)
+
+        # Single section header (.idata)
+        buf[sec_offset : sec_offset + 6] = b".idata"
+        struct.pack_into("<IIII", buf, sec_offset + 8, len(idata), virt_addr, len(idata), raw_ptr)
+        buf[raw_ptr : raw_ptr + len(idata)] = idata
+        return bytes(buf)
+
+    def test_pe_analyzer_32_64_bit_and_imports(self) -> None:
+        from mac_tonium.engine_detect import detect_game_engine
+        from mac_tonium.pe_analyzer import analyze_pe
+
+        with tempfile.TemporaryDirectory() as tmp:
+            exe_dx12 = Path(tmp) / "UnknownDX12.exe"
+            exe_dx12.write_bytes(
+                self._build_minimal_pe(True, ["KERNEL32.dll", "d3d12.dll", "vcruntime140.dll", "d3dcompiler_47.dll"])
+            )
+            res12 = analyze_pe(exe_dx12)
+            self.assertTrue(res12.is_valid_pe)
+            self.assertEqual(res12.arch, "64-bit")
+            self.assertEqual(res12.dx_version, "dx12")
+            self.assertEqual(res12.recommended_backend, "d3dmetal")
+            self.assertIn("vcrun2019", res12.required_winetricks)
+            self.assertIn("d3dcompiler_47", res12.required_winetricks)
+            self.assertEqual(res12.auto_dll_overrides.get("d3dcompiler_47"), "n,b")
+
+            exe_dx9 = Path(tmp) / "OldGame32.exe"
+            exe_dx9.write_bytes(self._build_minimal_pe(False, ["USER32.dll", "d3d9.dll"]))
+            res9 = analyze_pe(exe_dx9)
+            self.assertEqual(res9.arch, "32-bit")
+            self.assertEqual(res9.dx_version, "dx9")
+            self.assertEqual(res9.recommended_backend, "dxvk")
+
+            exe_unity = Path(tmp) / "IndieUnity.exe"
+            exe_unity.write_bytes(self._build_minimal_pe(True, ["UnityPlayer.dll", "d3d11.dll"]))
+            eng = detect_game_engine(exe_unity)
+            self.assertEqual(eng.engine, "Unity")
+            self.assertEqual(eng.dx_version, "dx11")
+            self.assertEqual(eng.recommended_backend, "dxmt")
+
+    def test_runtime_update_github_release_with_sha256(self) -> None:
+        from mac_tonium.runtimes import sha256_file, update_runtime
+
+        with tempfile.TemporaryDirectory() as tmp:
+            paths = get_paths(tmp).ensure()
+            archive = Path(tmp) / "dxmt-v0.30-builtin.zip"
+            with zipfile.ZipFile(archive, "w") as zf:
+                zf.writestr("dxmt/d3d11.dll", b"dxmt-dll")
+            digest = sha256_file(archive)
+
+            rel_payload = {
+                "tag_name": "v0.30",
+                "assets": [
+                    {
+                        "name": "dxmt-v0.30-builtin.tar.gz",
+                        "browser_download_url": "https://example.invalid/dxmt-v0.30-builtin.tar.gz",
+                        "digest": f"sha256:{digest}",
+                    }
+                ],
+            }
+            plan = update_runtime("dxmt", paths=paths, dry_run=True, release_data=rel_payload)
+            self.assertTrue(plan["dry_run"])
+            self.assertEqual(plan["version"], "v0.30")
+            self.assertEqual(plan["expected_sha256"], digest)
+
+    def test_steam_inject_native_macos(self) -> None:
+        from mac_tonium.steam_compat import inject_native_steam
+
+        with tempfile.TemporaryDirectory() as tmp:
+            steam_root = Path(tmp) / "Steam"
+            (steam_root / "config").mkdir(parents=True)
+            (steam_root / "steamapps").mkdir(parents=True)
+            (steam_root / "steamapps" / "appmanifest_1091500.acf").write_text(
+                '"AppState"\n{\n\t"appid"\t\t"1091500"\n\t"name"\t\t"Cyberpunk 2077"\n}\n',
+                encoding="utf-8",
+            )
+            cfg = steam_root / "config" / "config.vdf"
+            cfg.write_text('"InstallConfigStore"\n{\n\t"Software"\n\t{\n\t\t"Valve"\n\t\t{\n\t\t\t"Steam"\n\t\t\t{\n\t\t\t}\n\t\t}\n\t}\n}\n', encoding="utf-8")
+
+            res = inject_native_steam(steam_root=steam_root)
+            self.assertEqual(res["status"], "injected")
+            self.assertIn("0", res["injected_app_ids"])
+            self.assertIn("1091500", res["injected_app_ids"])
+            self.assertTrue((steam_root / "compatibilitytools.d" / "MAC-TONIUM" / "proton").exists())
+            self.assertTrue((steam_root / "config" / "config.vdf.mactonium.bak").exists())
+            updated_vdf = cfg.read_text(encoding="utf-8")
+            self.assertIn('"CompatToolMapping"', updated_vdf)
+            self.assertIn('"MAC-TONIUM"', updated_vdf)
+
+    def test_recipes_json_loading_and_db_sync(self) -> None:
+        from mac_tonium.gamedb import get_all_fixes, sync_recipes_from_github
+
+        fixes = get_all_fixes()
+        self.assertGreaterEqual(len(fixes), 150)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            paths = get_paths(tmp).ensure()
+            (paths.recipes_dir / "custom.json").write_text(
+                json.dumps(
+                    {
+                        "id": "custom-indie-test",
+                        "title": "Custom Indie Test",
+                        "exe_patterns": ["customindie.exe"],
+                        "rating": "platinum",
+                        "recommended_backend": "dxmt",
+                    }
+                ),
+                encoding="utf-8",
+            )
+            loaded = get_all_fixes(paths)
+            self.assertTrue(any(f.id == "custom-indie-test" for f in loaded))
+
+            dry = sync_recipes_from_github(
+                paths=paths,
+                dry_run=True,
+                contents_payload=[
+                    {"name": "expanded_hits.json", "download_url": "https://example.invalid/expanded_hits.json"}
+                ],
+            )
+            self.assertEqual(dry["files_found"], ["expanded_hits.json"])
+
+    def test_common_autofixes_wasd_fullscreen_video_upscaling(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            paths = get_paths(tmp).ensure()
+            plan = build_launch_env(
+                prefix_path=Path(tmp) / "pfx",
+                profile=mock_profile("apple-silicon"),
+                config=Config(),
+                runtimes={"dxmt": RuntimeComponent(id="dxmt", name="DXMT", kind="backend", installed=True, path="/opt/dxmt")},
+                requested_backend="dxmt",
+                paths=paths,
+            )
+            self.assertEqual(plan.env.get("WINE_KEYBOARD_LAYOUT"), "00000409")
+            self.assertIn("DisableFullscreenOptimizations", plan.env.get("__COMPAT_LAYER", ""))
+            self.assertEqual(plan.dll_overrides.get("mfplat"), "n,b")
+            self.assertEqual(plan.dll_overrides.get("quartz"), "n,b")
+            self.assertEqual(plan.env.get("DXMT_METALFX_SPATIAL_SWAPCHAIN"), "1")
 
 
 if __name__ == "__main__":

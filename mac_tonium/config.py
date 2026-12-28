@@ -23,6 +23,7 @@ class Paths:
     data_dir: Path
     prefixes_dir: Path
     runtimes_dir: Path
+    recipes_dir: Path
     games_file: Path
     config_file: Path
     logs_dir: Path
@@ -34,6 +35,7 @@ class Paths:
             self.data_dir,
             self.prefixes_dir,
             self.runtimes_dir,
+            self.recipes_dir,
             self.logs_dir,
             self.cache_dir,
         ):
@@ -70,6 +72,7 @@ def get_paths(base_dir: Path | str | None = None) -> Paths:
         data_dir=root,
         prefixes_dir=root / "prefixes",
         runtimes_dir=root / "runtimes",
+        recipes_dir=root / "recipes",
         games_file=root / "games.json",
         config_file=root / "config.json",
         logs_dir=logs,
@@ -90,6 +93,10 @@ class Config:
     avx_emulate: bool = True
     retina_mode: bool = False
     fsr_enabled: bool = False
+    autofix_wasd: bool = True
+    autofix_fullscreen: bool = True
+    autofix_video: bool = True
+    autofix_upscaling: bool = True
     tuning_preset: str = "balanced"  # balanced | performance | competitive | battery | hackintosh-stable
     fps_limit: int = 0
     shader_cache_enabled: bool = True

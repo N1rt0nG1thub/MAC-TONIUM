@@ -13,6 +13,7 @@ from typing import Dict, List, Optional
 from .anticheat import AntiCheatReport, check_game_anticheat
 from .backends import BackendPlan, build_launch_env
 from .config import Config, Paths, get_paths, load_config
+from .engine_detect import EngineDetection, detect_game_engine
 from .gamedb import GameFix, LibraryGame, find_game, match_game_fix
 from .hardware import SystemProfile, detect_system
 from .prefixes import PrefixInfo, ensure_prefix, save_prefix_meta
@@ -39,6 +40,7 @@ class LaunchPlan:
     notes: List[str] = field(default_factory=list)
     warnings: List[str] = field(default_factory=list)
     anticheat: Optional[Dict[str, object]] = None
+    detected_engine: Optional[str] = None
 
     def to_dict(self) -> Dict[str, object]:
         return asdict(self)
@@ -80,7 +82,10 @@ def prepare_launch(
         game_overrides = {}
 
     fix: Optional[GameFix] = match_game_fix(exe_path, title=title)
-    prefer_dx12 = bool(fix and fix.prefer_dx12)
+    eng: EngineDetection = detect_game_engine(exe_path)
+    prefer_dx12 = bool(fix.prefer_dx12) if fix else eng.prefer_dx12
+    for k, v in eng.auto_dll_overrides.items():
+        game_overrides.setdefault(k, v)
     if fix:
         for k, v in fix.dll_overrides.items():
             game_overrides.setdefault(k, v)
@@ -92,6 +97,10 @@ def prepare_launch(
             requested_backend = (
                 fix.hackintosh_backend if profile.is_hackintosh else fix.recommended_backend
             )
+    elif requested_backend == "auto" and eng.engine != "Generic Windows":
+        requested_backend = (
+            eng.hackintosh_backend if profile.is_hackintosh else eng.recommended_backend
+        )
 
     prefix_info = ensure_prefix(resolved_prefix, paths)
     log_path: Optional[Path] = None
@@ -132,6 +141,16 @@ def prepare_launch(
     cmd_part = " ".join(shlex.quote(part) for part in command)
     shell_cmd = f"{env_exports} {cmd_part}"
 
+    merged_winetricks: List[str] = []
+    for item in (list(fix.winetricks) if fix else []) + list(eng.required_winetricks):
+        if item not in merged_winetricks:
+            merged_winetricks.append(item)
+
+    merged_notes = list(plan.notes)
+    for note in eng.notes:
+        if note not in merged_notes:
+            merged_notes.append(note)
+
     return LaunchPlan(
         target=exe_path,
         title=title,
@@ -145,10 +164,11 @@ def prepare_launch(
         env=plan.env,
         log_file=str(log_path) if log_path else None,
         matched_fix=fix.id if fix else None,
-        winetricks_hints=list(fix.winetricks) if fix else [],
-        notes=plan.notes,
+        winetricks_hints=merged_winetricks,
+        notes=merged_notes,
         warnings=warnings,
         anticheat=ac_report.to_dict(),
+        detected_engine=eng.engine,
     )
 
 

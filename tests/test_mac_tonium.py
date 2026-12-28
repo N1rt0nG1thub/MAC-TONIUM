@@ -753,5 +753,26 @@ class V25ReleasePlanTests(unittest.TestCase):
             self.assertEqual(plan.env.get("WINE_COREAUDIO_LATENCY"), "10")
 
 
+class V26PerformanceBoostTests(unittest.TestCase):
+    def test_fps_boost_env_and_dxvk_gpl_cache(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            paths = get_paths(tmp).ensure()
+            plan = build_launch_env(
+                prefix_path=Path(tmp) / "pfx",
+                profile=mock_profile("apple-silicon"),
+                config=Config(fps_boost=True),
+                runtimes={"dxvk": RuntimeComponent(id="dxvk", name="DXVK", kind="backend", installed=True, path="/opt/dxvk")},
+                requested_backend="dxvk",
+                paths=paths,
+            )
+            self.assertEqual(plan.env.get("WINEDEBUG"), "-all")
+            self.assertEqual(plan.env.get("MTL_SHADER_VALIDATION"), "0")
+            self.assertEqual(plan.env.get("MTL_DEBUG_LAYER"), "0")
+            self.assertEqual(plan.env.get("DXVK_GPLASYNCCACHE"), "1")
+            self.assertEqual(plan.env.get("WINE_LARGE_ADDRESS_AWARE"), "1")
+            self.assertEqual(plan.env.get("MACTONIUM_FPS_BOOST"), "1")
+            self.assertEqual(plan.env.get("MACTONIUM_PREFER_PCORES"), "1")
+
+
 if __name__ == "__main__":
     unittest.main()

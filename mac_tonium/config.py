@@ -93,6 +93,7 @@ class Config:
     avx_emulate: bool = True
     retina_mode: bool = False
     fsr_enabled: bool = False
+    fps_boost: bool = True
     hud_mode: str = "off"  # off | minimal | full
     hdr_enabled: bool = False
     vsync_mode: str = "auto"  # auto | on | off

@@ -205,6 +205,10 @@ def _cmd_run(args: argparse.Namespace) -> int:
         cfg.vsync_mode = args.vsync
     if getattr(args, "coop_net", False):
         cfg.autofix_coop_net = True
+    if getattr(args, "fps_boost", False):
+        cfg.fps_boost = True
+        if not args.preset:
+            args.preset = "performance"
 
     plan = prepare_launch(
         target=args.target,
@@ -744,6 +748,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_run.add_argument("--hdr", action="store_true", help="Включить HDR (XDR / Studio Display)")
     p_run.add_argument("--vsync", choices=VALID_VSYNC_MODES, help="Профиль vSync")
     p_run.add_argument("--coop-net", action="store_true", help="Сетевой патч для кооператива/LAN")
+    p_run.add_argument("--fps-boost", action="store_true", help="Максимальный FPS Boost + пресет performance")
     p_run.add_argument("--dry-run", action="store_true", help="Показать план запуска без выполнения")
     p_run.add_argument("--detach", action="store_true", help="Запустить в фоне")
     p_run.add_argument("--json", action="store_true", help="Вывести план запуска в JSON")

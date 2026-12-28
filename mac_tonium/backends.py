@@ -9,6 +9,7 @@ from typing import Dict, List, Optional, Tuple
 
 from .autofix import apply_common_autofixes
 from .config import Config, Paths, bool_env
+from .fps_boost import apply_fps_boost
 from .hardware import SystemProfile
 from .runtimes import RuntimeComponent
 from .shaders import build_shader_cache_env
@@ -298,6 +299,16 @@ def build_launch_env(
         profile=profile,
         config=config,
         notes=notes,
+    )
+
+    # Apply FPS Boost v2.6 optimizations
+    fps_boost_on = bool_env("MACTONIUM_FPS_BOOST", config.fps_boost) if base_env is None else config.fps_boost
+    apply_fps_boost(
+        env=env,
+        selected_backend=selected,
+        profile=profile,
+        notes=notes,
+        enabled=fps_boost_on,
     )
 
     # Apply game-specific overrides & env

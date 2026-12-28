@@ -14,6 +14,7 @@ from .anticheat import AntiCheatReport, check_game_anticheat
 from .backends import BackendPlan, build_launch_env
 from .config import Config, Paths, get_paths, load_config
 from .engine_detect import EngineDetection, detect_game_engine
+from .fps_boost import wrap_command_for_performance
 from .gamedb import GameFix, LibraryGame, find_game, match_game_fix
 from .hardware import SystemProfile, detect_system
 from .prefixes import PrefixInfo, ensure_prefix, save_prefix_meta
@@ -138,7 +139,7 @@ def prepare_launch(
     if ac_report.status in ("blocked", "partial"):
         warnings.append(f"Античит ({ac_report.anti_cheat}): {ac_report.summary}")
 
-    command = [wine_binary, exe_path] + game_args
+    command = wrap_command_for_performance([wine_binary, exe_path] + game_args, enabled=config.fps_boost)
     env_exports = " ".join(f"{k}={shlex.quote(v)}" for k, v in sorted(plan.env.items()))
     cmd_part = " ".join(shlex.quote(part) for part in command)
     shell_cmd = f"{env_exports} {cmd_part}"

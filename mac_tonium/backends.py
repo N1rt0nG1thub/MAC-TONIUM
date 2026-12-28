@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
+from .autofix import apply_common_autofixes
 from .config import Config, Paths, bool_env
 from .hardware import SystemProfile
 from .runtimes import RuntimeComponent
@@ -272,6 +273,16 @@ def build_launch_env(
         notes.append(
             "Hackintosh Safe Mode: отключены Apple Silicon-флаги, снижены тайминги аудио-буфера."
         )
+
+    # Apply automatic macOS compatibility fixes (WASD layout, FullscreenOpt, mfplat/quartz, MetalFX/FSR)
+    apply_common_autofixes(
+        env=env,
+        dll_overrides=dll_overrides,
+        selected_backend=selected,
+        profile=profile,
+        config=config,
+        notes=notes,
+    )
 
     # Apply game-specific overrides & env
     if game_overrides:

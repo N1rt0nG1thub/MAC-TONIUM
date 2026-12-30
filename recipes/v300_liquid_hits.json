@@ -1,0 +1,164 @@
+[
+  {
+    "id": "fortnite",
+    "title": "Fortnite",
+    "exe_patterns": [
+      "FortniteClient-Win64-Shipping.exe",
+      "FortniteLauncher.exe"
+    ],
+    "rating": "bronze",
+    "recommended_backend": "d3dmetal",
+    "hackintosh_backend": "dxmt",
+    "prefer_dx12": true,
+    "dll_overrides": {},
+    "winetricks": [
+      "vcrun2022",
+      "d3dcompiler_47",
+      "corefonts",
+      "dotnet48"
+    ],
+    "env": {
+      "MACTONIUM_FORTNITE_NATIVE": "1",
+      "SDL_VIDEO_MINIMIZE_ON_FOCUS_LOSS": "0"
+    },
+    "launch_args": [
+      "-USEALLAVAILABLECORES",
+      "-malloc=system"
+    ],
+    "notes": "Нативная подготовка UE5, GameUserSettings.ini и D3DMetal/DXMT; онлайн-матчи ограничены EasyAntiCheat (EOS) под Wine."
+  },
+  {
+    "id": "stalker-2",
+    "title": "S.T.A.L.K.E.R. 2: Heart of Chornobyl",
+    "exe_patterns": [
+      "Stalker2-Win64-Shipping.exe"
+    ],
+    "rating": "gold",
+    "recommended_backend": "d3dmetal",
+    "hackintosh_backend": "dxmt",
+    "prefer_dx12": true,
+    "dll_overrides": {},
+    "winetricks": [
+      "vcrun2022",
+      "d3dcompiler_47"
+    ],
+    "env": {},
+    "launch_args": [
+      "-USEALLAVAILABLECORES"
+    ],
+    "notes": "UE5 DX12: рекомендуется D3DMetal (Apple Silicon) + FSR/MetalFX."
+  },
+  {
+    "id": "path-of-exile-2",
+    "title": "Path of Exile 2",
+    "exe_patterns": [
+      "PathOfExile.exe",
+      "PathOfExileSteam.exe"
+    ],
+    "rating": "platinum",
+    "recommended_backend": "d3dmetal",
+    "hackintosh_backend": "dxvk",
+    "prefer_dx12": true,
+    "dll_overrides": {},
+    "winetricks": [
+      "vcrun2022"
+    ],
+    "env": {},
+    "launch_args": [],
+    "notes": "Отлично работает через D3DMetal или DXVK + Async Shader Cache."
+  },
+  {
+    "id": "marvel-rivals",
+    "title": "Marvel Rivals",
+    "exe_patterns": [
+      "Marvel-Win64-Shipping.exe"
+    ],
+    "rating": "silver",
+    "recommended_backend": "d3dmetal",
+    "hackintosh_backend": "dxmt",
+    "prefer_dx12": true,
+    "dll_overrides": {},
+    "winetricks": [
+      "vcrun2022",
+      "d3dcompiler_47"
+    ],
+    "env": {},
+    "launch_args": [],
+    "notes": "UE5 DX12 через D3DMetal на Apple Silicon macOS 14+."
+  },
+  {
+    "id": "delta-force",
+    "title": "Delta Force",
+    "exe_patterns": [
+      "DeltaForceClient-Win64-Shipping.exe"
+    ],
+    "rating": "bronze",
+    "recommended_backend": "dxmt",
+    "hackintosh_backend": "dxvk",
+    "prefer_dx12": false,
+    "dll_overrides": {},
+    "winetricks": [
+      "vcrun2022"
+    ],
+    "env": {},
+    "launch_args": [
+      "-dx11"
+    ],
+    "notes": "Рекомендуется режим -dx11; мультиплеер может ограничиваться античитом."
+  },
+  {
+    "id": "split-fiction",
+    "title": "Split Fiction",
+    "exe_patterns": [
+      "SplitFiction.exe"
+    ],
+    "rating": "platinum",
+    "recommended_backend": "d3dmetal",
+    "hackintosh_backend": "dxmt",
+    "prefer_dx12": true,
+    "dll_overrides": {},
+    "winetricks": [
+      "vcrun2022"
+    ],
+    "env": {},
+    "launch_args": [],
+    "notes": "Отлично работает на Apple Silicon через D3DMetal и --coop-net."
+  },
+  {
+    "id": "kcd2-native",
+    "title": "Kingdom Come: Deliverance II",
+    "exe_patterns": [
+      "KingdomCome.exe"
+    ],
+    "rating": "gold",
+    "recommended_backend": "dxmt",
+    "hackintosh_backend": "dxmt",
+    "prefer_dx12": false,
+    "dll_overrides": {},
+    "winetricks": [
+      "vcrun2022",
+      "d3dcompiler_47"
+    ],
+    "env": {},
+    "launch_args": [],
+    "notes": "CryEngine на DXMT с оптимизацией потоков v3.0."
+  },
+  {
+    "id": "assassins-creed-shadows",
+    "title": "Assassin's Creed Shadows",
+    "exe_patterns": [
+      "ACShadows.exe"
+    ],
+    "rating": "gold",
+    "recommended_backend": "d3dmetal",
+    "hackintosh_backend": "dxmt",
+    "prefer_dx12": true,
+    "dll_overrides": {},
+    "winetricks": [
+      "vcrun2022"
+    ],
+    "env": {},
+    "launch_args": [],
+    "notes": "DX12 через D3DMetal (Apple Silicon macOS 14+)."
+  }
+]

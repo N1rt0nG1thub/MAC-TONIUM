@@ -7,12 +7,12 @@
 **Простой способ запускать Windows-игры на macOS (Apple Silicon / Intel) и Hackintosh**
 
 <p>
-  <a href="https://github.com/N1rt0nG1thub/MAC-TONIUM/releases/tag/v2.9.0"><img src="assets/badge-release.svg" alt="Release v2.9.0" /></a>
+  <a href="https://github.com/N1rt0nG1thub/MAC-TONIUM/releases/tag/v3.0.0"><img src="assets/badge-release.svg" alt="Release v3.0.0" /></a>
   <a href="#counter-strike-2-нативный-запуск-и-все-серверы-vac"><img src="assets/badge-cs2.svg" alt="Counter-Strike 2 Native + VAC" /></a>
   <a href="https://github.com/N1rt0nG1thub/MAC-TONIUM"><img src="https://img.shields.io/badge/macOS-13%2B%20%7C%20Apple%20Silicon%20%26%20Intel-111827?logo=apple&logoColor=white" alt="macOS 13+" /></a>
   <a href="#особенности-для-hackintosh"><img src="https://img.shields.io/badge/Hackintosh-OpenCore%20Ready-f59e0b" alt="Hackintosh OpenCore Ready" /></a>
   <a href="https://www.python.org/"><img src="https://img.shields.io/badge/Python-3.9%2B%20stdlib-3b2500?logo=python&logoColor=white" alt="Python 3.9+ stdlib" /></a>
-  <a href="#база-совместимости-262-игры"><img src="assets/badge-games.svg" alt="262 Game Profiles" /></a>
+  <a href="#база-совместимости-266-игр"><img src="assets/badge-games.svg" alt="266 Game Profiles" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-34d399" alt="License MIT" /></a>
 </p>
 
@@ -20,7 +20,7 @@
   <a href="#старт-за-3-шага"><strong>Старт за 3 шага</strong></a> ·
   <a href="#counter-strike-2-нативный-запуск-и-все-серверы-vac"><strong>Counter-Strike 2</strong></a> ·
   <a href="#как-работает-автоподбор"><strong>Как это работает</strong></a> ·
-  <a href="#база-совместимости-262-игры"><strong>262 игры</strong></a> ·
+  <a href="#база-совместимости-266-игр"><strong>266 игр</strong></a> ·
   <a href="#для-продвинутых-cli"><strong>Команды CLI</strong></a> ·
   <a href="#особенности-для-hackintosh"><strong>Hackintosh</strong></a>
 </p>
@@ -61,13 +61,27 @@ mac-tonium cs2 --prepare --install-deps --run
 
 ---
 
+## Fortnite (нативная подготовка UE5)
+
+**MAC-TONIUM v3.0.0** включает отдельный модуль подготовки **Fortnite (Unreal Engine 5)**:
+
+```bash
+mac-tonium fortnite --prepare --install-deps --run
+```
+
+- Автоматически находит `FortniteClient-Win64-Shipping.exe` (Epic Games / Heroic / префиксы MAC-TONIUM), создаёт префикс `fortnite` и устанавливает `vcrun2022`, `d3dcompiler_47`, `corefonts`, `dotnet48`.
+- Выбирает **D3DMetal (DX12)** на Apple Silicon macOS 14+ (или **DXMT/DXVK** с `-dx11`), записывает `GameUserSettings.ini` (`bUseVSync=False`, `FrameRateLimit=0`) и прогревает шейдеры.
+- > **Важно про античит:** онлайн-матчи Fortnite используют ядерный **EasyAntiCheat (EOS)**, который блокируется под Wine/macOS. **MAC-TONIUM** честно предупреждает об этом до запуска через `mac-tonium check-game fortnite` / `mac-tonium fortnite`.
+
+---
+
 ## Как работает автоподбор
 
 Вам не нужно разбираться, что такое DXMT, DXVK или D3DMetal — **MAC-TONIUM** делает это сам:
 
 - **Умный анализатор `.exe`:** читает заголовки и импорты любого неизвестного `.exe`, определяет 32/64-bit, движок (Unity, Unreal, Source) и нужный DirectX (`d3d9` → **DXVK**, `d3d11` → **DXMT**, `d3d12` → **D3DMetal**), а также сам добавляет `vcrun2019` и `d3dcompiler_47`.
-- **Нативное приложение macOS (v2.9.0):**
-  - `MAC-TONIUM.app` и `mac-tonium` теперь открываются как **полноценное нативное окно macOS** (`AppKit + WKWebView`, тёмная тема, прозрачный titlebar, иконка в Dock, меню `⌘R` / `⌘Q` / `⌘C` / `⌘V` и `⌘K`, без браузера и адресной строки), с автоматическим fallback в app-mode / браузер (`mac-tonium gui --browser`).
+- **Нативное приложение macOS с Liquid Glass (v3.0.0):**
+  - `MAC-TONIUM.app` и `mac-tonium` открываются в **настоящем окне macOS с Liquid Glass** (`NSVisualEffectView` + `NSGlassEffectView` на macOS Tahoe + прозрачный `WKWebView`, тёмная тема, капсульные кнопки со световыми бликами, меню `⌘R` / `⌘Q` / `⌘C` / `⌘V` и `⌘K`), с автоматическим fallback в браузер (`mac-tonium gui --browser`).
 - **Нативная поддержка Counter-Strike 2 (v2.8.0):**
   - Команда `mac-tonium cs2 --prepare` / `mac-tonium cs2 --run` (и кнопка **🎯 CS2** в GUI) автоматически находят `cs2.exe`, создают оптимизированный префикс `cs2`, записывают `game/csgo/cfg/mac_tonium.cfg` (`fps_max 0`, `snd_mixahead 0.02`, `engine_low_latency_sleep_after_client_tick true`), прогревают шейдерный кэш и запускают Source 2 с `-dx11 -novid -nojoy -high -threads N` через **DXMT** (Apple Silicon) или **DXVK** (Hackintosh).
 - **Автофиксы и Real Performance Engine (v2.7.0):**
@@ -86,12 +100,12 @@ mac-tonium cs2 --prepare --install-deps --run
 
 ---
 
-## База совместимости (262 игры)
+## База совместимости (266 игр)
 
 > [!IMPORTANT]
 > Игры с ядерными античитами (**EasyAntiCheat**, **BattlEye**, **Riot Vanguard** — например, *Fortnite*, *Apex Legends*, официальные серверы *Rust*) технически блокируют онлайн под Wine/macOS. **MAC-TONIUM** предупреждает об этом до запуска через `mac-tonium check-game`.
 
-Все **262 профиля** (`143 Platinum · 93 Gold · 20 Silver · 6 Bronze`) лежат в [`recipes/`](recipes) — включая хиты 2025–2026 годов (*Monster Hunter Wilds*, *Civilization VII*, *DOOM: The Dark Ages*, *Avowed*, *Clair Obscur: Expedition 33*, *Kingdom Come II*, *Black Myth: Wukong*, *Ghost of Tsushima*, *God of War Ragnarök*).
+Все **266 профилей** (`145 Platinum · 96 Gold · 19 Silver · 6 Bronze`) лежат в [`recipes/`](recipes) — включая хиты 2025–2026 годов (*Monster Hunter Wilds*, *Civilization VII*, *DOOM: The Dark Ages*, *Avowed*, *Clair Obscur: Expedition 33*, *Kingdom Come: Deliverance II*, *Black Myth: Wukong*, *S.T.A.L.K.E.R. 2*, *Path of Exile 2*, *Split Fiction*, *Assassin's Creed Shadows*).
 
 ---
 
@@ -111,6 +125,7 @@ mac-tonium install /path/to/setup.exe       # Умный запуск репак
 mac-tonium doctor                           # Глубокая диагностика системы
 mac-tonium check-game cs2                   # Проверка античита и требований
 mac-tonium cs2 --prepare --install-deps --run # Нативная подготовка и запуск CS2 (VAC)
+mac-tonium fortnite --prepare --install-deps --run # Нативная подготовка Fortnite (UE5)
 mac-tonium perf --optimize --prewarm --bench # Телеметрия, оптимизация префикса и бенчмарк
 
 # Рантаймы и база игр

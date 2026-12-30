@@ -13,6 +13,7 @@ from .anticheat import check_game_anticheat
 from .bundler import create_game_app_bundle, create_launcher_app_bundle
 from .config import Config, VALID_BACKENDS, VALID_WIN_VERSIONS, get_paths, load_config, save_config
 from .cs2 import check_cs2_readiness, prepare_cs2_launch
+from .fortnite import check_fortnite_readiness, prepare_fortnite_launch
 from .diagnostics import (
     analyze_log_file,
     collect_crash_logs,
@@ -691,6 +692,55 @@ def _cmd_cs2(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_fortnite(args: argparse.Namespace) -> int:
+    paths = get_paths()
+    if args.prepare or args.run:
+        res = prepare_fortnite_launch(
+            fortnite_path=args.path,
+            dx11=args.dx11,
+            install_deps=args.install_deps,
+            dry_run_deps=args.dry_run,
+            paths=paths,
+            mock=args.mock,
+        )
+        if args.run:
+            from .launcher import LaunchPlan
+            from .prefixes import ensure_prefix
+
+            plan_dict = dict(res["plan"])
+            plan_dict["prefix"] = ensure_prefix(plan_dict["prefix"]["name"], paths)
+            plan = LaunchPlan(**plan_dict)
+            rc = execute_launch(plan, dry_run=args.dry_run)
+            if args.json:
+                res["exit_code"] = rc
+                _print_json(res)
+            else:
+                print(f"Fortnite запущен (код выхода: {rc})" if not args.dry_run else f"Fortnite dry-run: {plan.shell_command}")
+            return rc
+        if args.json:
+            _print_json(res)
+            return 0
+        r = res["readiness"]
+        print(f"=== {__app_name__} v{__version__} — Fortnite Подготовка ===")
+        print(f"Префикс:   {r['prefix_name']} (VRAM {res['optimized_prefix']['vram_mb']} MB)")
+        print(f"Бэкенд:    {r['recommended_backend'].upper()} ({r['rhi'].upper()})")
+        print(f"UE5 INI:   {res['cfg_file']}")
+        print(f"Античит:   {r['anticheat']['anti_cheat']} [{r['anticheat']['status']}]")
+        print(f"Команда:   {res['plan']['shell_command']}")
+        return 0
+
+    status = check_fortnite_readiness(fortnite_path=args.path, dx11=args.dx11, paths=paths, mock=args.mock)
+    if args.json:
+        _print_json(status)
+        return 0
+    print(f"=== {__app_name__} v{__version__} — Fortnite Readiness ===")
+    print(f"Exe:       {status['exe_path'] or 'не найден (укажите --path)'}")
+    print(f"Бэкенд:    {status['recommended_backend'].upper()} ({status['rhi'].upper()})")
+    print(f"Wine:      {'OK' if status['wine_installed'] else 'НЕТ'}")
+    print(f"Античит:   {status['anticheat']['anti_cheat']} — {status['anticheat']['summary']}")
+    return 0
+
+
 def _cmd_gui(args: argparse.Namespace) -> int:
     from .gui.server import serve_gui
 
@@ -1112,6 +1162,18 @@ def build_parser() -> argparse.ArgumentParser:
     p_cs2.add_argument("--mock", help="Симуляция платформы")
     p_cs2.add_argument("--json", action="store_true")
     p_cs2.set_defaults(func=_cmd_cs2)
+
+    # fortnite
+    p_fn = sub.add_parser("fortnite", help="Нативная подготовка, UE5-конфиг и запуск Fortnite")
+    p_fn.add_argument("--path", help="Путь к FortniteClient-Win64-Shipping.exe")
+    p_fn.add_argument("--dx11", action="store_true", help="Использовать DX11 (DXMT/DXVK) вместо DX12 (D3DMetal)")
+    p_fn.add_argument("--prepare", action="store_true", help="Создать/оптимизировать префикс fortnite и GameUserSettings.ini")
+    p_fn.add_argument("--install-deps", action="store_true", help="Установить vcrun2022, d3dcompiler_47, corefonts, dotnet48")
+    p_fn.add_argument("--run", action="store_true", help="Подготовить и запустить Fortnite")
+    p_fn.add_argument("--dry-run", action="store_true")
+    p_fn.add_argument("--mock", help="Симуляция платформы")
+    p_fn.add_argument("--json", action="store_true")
+    p_fn.set_defaults(func=_cmd_fortnite)
 
     # gui
     p_gui = sub.add_parser("gui", help="Запустить нативное приложение MAC-TONIUM (или веб-интерфейс)")

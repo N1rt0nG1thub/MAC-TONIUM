@@ -946,5 +946,55 @@ class V29NativeAppTests(unittest.TestCase):
             self.assertNotIn("mac-tonium gui --open", launcher_script)
 
 
+class V30LiquidGlassAndFortniteTests(unittest.TestCase):
+    def test_liquid_glass_native_host_and_recipes_count(self) -> None:
+        from mac_tonium.gamedb import get_all_fixes
+        from mac_tonium.gui.native_app import SWIFT_NATIVE_WINDOW_SOURCE
+
+        self.assertIn("NSVisualEffectView", SWIFT_NATIVE_WINDOW_SOURCE)
+        self.assertIn("NSGlassEffectView", SWIFT_NATIVE_WINDOW_SOURCE)
+        self.assertIn("behindWindow", SWIFT_NATIVE_WINDOW_SOURCE)
+        self.assertGreaterEqual(len(get_all_fixes()), 266)
+
+    def test_fortnite_prepare_and_api_endpoints(self) -> None:
+        from mac_tonium.fortnite import check_fortnite_readiness, prepare_fortnite_launch
+        from mac_tonium.gui.server import MacToniumAPI
+
+        with tempfile.TemporaryDirectory() as tmp:
+            paths = get_paths(tmp).ensure()
+            fn_exe = Path(tmp) / "Fortnite" / "FortniteGame" / "Binaries" / "Win64" / "FortniteClient-Win64-Shipping.exe"
+            fn_exe.parent.mkdir(parents=True, exist_ok=True)
+            fn_exe.write_bytes(b"MZ" + b"\x00" * 64)
+
+            ready = check_fortnite_readiness(fortnite_path=fn_exe, paths=paths, mock="apple-silicon")
+            self.assertTrue(ready["exe_found"])
+            self.assertEqual(ready["recommended_backend"], "d3dmetal")
+            self.assertEqual(ready["anticheat"]["status"], "blocked")
+
+            res = prepare_fortnite_launch(
+                fortnite_path=fn_exe,
+                dx11=True,
+                install_deps=True,
+                dry_run_deps=True,
+                paths=paths,
+                mock="apple-silicon",
+            )
+            self.assertTrue(Path(res["cfg_file"]).exists())
+            self.assertIn("PreferredRHI=DX11", Path(res["cfg_file"]).read_text(encoding="utf-8"))
+            self.assertEqual(res["plan"]["backend"], "dxmt")
+            self.assertEqual(res["plan"]["env"].get("MACTONIUM_FORTNITE_NATIVE"), "1")
+            self.assertIn("-dx11", res["plan"]["command"])
+            self.assertIsNotNone(res["deps"])
+
+            api = MacToniumAPI(mock="apple-silicon", base_dir=Path(tmp))
+            code, st = api.handle_get("/api/fortnite/status", {})
+            self.assertEqual(code, 200)
+            self.assertEqual(st["fortnite"]["prefix_name"], "fortnite")
+
+            code, prep = api.handle_post("/api/fortnite/prepare", {"dx11": False})
+            self.assertEqual(code, 200)
+            self.assertEqual(prep["plan"]["prefix"]["name"], "fortnite")
+
+
 if __name__ == "__main__":
     unittest.main()

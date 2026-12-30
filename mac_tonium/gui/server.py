@@ -16,6 +16,7 @@ from urllib.parse import parse_qs, urlparse
 from .. import __app_name__, __version__
 from ..config import Config, get_paths, load_config, save_config
 from ..cs2 import check_cs2_readiness, prepare_cs2_launch
+from ..fortnite import check_fortnite_readiness, prepare_fortnite_launch
 from ..diagnostics import analyze_log_text, build_diagnostic_report, format_report_markdown
 from ..fps_boost import compute_vram_mb, get_performance_telemetry, run_performance_benchmark
 from ..gamedb import BUILTIN_FIXES, add_game, get_all_fixes, load_library, remove_game, search_fixes
@@ -102,6 +103,10 @@ class MacToniumAPI:
         if path == "/api/cs2/status":
             cs2_path = (query.get("path") or [None])[0]
             return 200, {"cs2": check_cs2_readiness(cs2_path=cs2_path, paths=paths, mock=mock)}
+
+        if path == "/api/fortnite/status":
+            fn_path = (query.get("path") or [None])[0]
+            return 200, {"fortnite": check_fortnite_readiness(fortnite_path=fn_path, paths=paths, mock=mock)}
 
         if path == "/api/dashboard":
             profile = detect_system(mock=mock)
@@ -232,6 +237,16 @@ class MacToniumAPI:
                 cs2_path=payload.get("path") or None,
                 offline=bool(payload.get("offline", False)),
                 mode=str(payload.get("mode", "steam")),
+                install_deps=bool(payload.get("install_deps", False)),
+                dry_run_deps=bool(payload.get("dry_run_deps", True)),
+                paths=paths,
+                mock=mock,
+            )
+
+        if path == "/api/fortnite/prepare":
+            return 200, prepare_fortnite_launch(
+                fortnite_path=payload.get("path") or None,
+                dx11=bool(payload.get("dx11", False)),
                 install_deps=bool(payload.get("install_deps", False)),
                 dry_run_deps=bool(payload.get("dry_run_deps", True)),
                 paths=paths,

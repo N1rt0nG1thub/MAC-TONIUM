@@ -53,18 +53,34 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         window.titlebarAppearsTransparent = true
         window.titleVisibility = .hidden
         window.minSize = NSSize(width: 980, height: 640)
-        window.backgroundColor = NSColor(red: 0.02, green: 0.03, blue: 0.08, alpha: 1.0)
+        window.isOpaque = false
+        window.backgroundColor = NSColor.clear
         window.appearance = NSAppearance(named: .darkAqua)
         window.isMovableByWindowBackground = true
         window.delegate = self
 
+        let rootBounds = window.contentView!.bounds
+        let effectView = NSVisualEffectView(frame: rootBounds)
+        effectView.autoresizingMask = [.width, .height]
+        effectView.blendingMode = .behindWindow
+        effectView.material = .hudWindow
+        effectView.state = .active
+        window.contentView = effectView
+
         let config = WKWebViewConfiguration()
         config.preferences.setValue(true, forKey: "developerExtrasEnabled")
-        webView = WKWebView(frame: window.contentView!.bounds, configuration: config)
+        webView = WKWebView(frame: effectView.bounds, configuration: config)
         webView.autoresizingMask = [.width, .height]
         webView.setValue(false, forKey: "drawsBackground")
 
-        window.contentView?.addSubview(webView)
+        if let glassCls = NSClassFromString("NSGlassEffectView") as? NSView.Type {
+            let glassView = glassCls.init(frame: effectView.bounds)
+            glassView.autoresizingMask = [.width, .height]
+            effectView.addSubview(glassView)
+            glassView.addSubview(webView)
+        } else {
+            effectView.addSubview(webView)
+        }
         setupMenu()
 
         webView.load(URLRequest(url: targetURL))

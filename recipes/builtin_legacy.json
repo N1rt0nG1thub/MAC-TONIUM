@@ -125,21 +125,29 @@
     "exe_patterns": [
       "cs2.exe"
     ],
-    "rating": "bronze",
+    "rating": "gold",
     "recommended_backend": "dxmt",
     "hackintosh_backend": "dxvk",
     "prefer_dx12": false,
     "dll_overrides": {},
     "winetricks": [
-      "vcrun2022"
+      "vcrun2022",
+      "d3dcompiler_47",
+      "corefonts"
     ],
-    "env": {},
+    "env": {
+      "SDL_VIDEO_MINIMIZE_ON_FOCUS_LOSS": "0",
+      "MACTONIUM_CS2_NATIVE": "1"
+    },
     "launch_args": [
+      "-dx11",
       "-novid",
       "-nojoy",
-      "-dx11"
+      "-high",
+      "+exec",
+      "mac_tonium.cfg"
     ],
-    "notes": "На Apple Silicon используйте DXMT с режимом -dx11 (на Hackintosh — DXVK). Возможны ограничения VAC и просадки FPS."
+    "notes": "Нативная поддержка CS2 (v2.8.0): DXMT + -dx11 на Apple Silicon, DXVK на Hackintosh, автоконфиг mac_tonium.cfg и competitive-пресет."
   },
   {
     "id": "fallout-4",

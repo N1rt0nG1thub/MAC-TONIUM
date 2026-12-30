@@ -832,13 +832,14 @@ class V27PerformanceAndUITests(unittest.TestCase):
             self.assertGreater(warm["bytes_warmed"], 0)
 
     def test_v27_dashboard_and_perf_api_endpoints(self) -> None:
+        from mac_tonium import __version__
         from mac_tonium.gui.server import MacToniumAPI
 
         with tempfile.TemporaryDirectory() as tmp:
             api = MacToniumAPI(mock="apple-silicon", base_dir=Path(tmp))
             code, dash = api.handle_get("/api/dashboard", {})
             self.assertEqual(code, 200)
-            self.assertEqual(dash["version"], "2.7.0")
+            self.assertEqual(dash["version"], __version__)
             self.assertIn("telemetry", dash)
             self.assertIn("fixes", dash)
 
@@ -849,6 +850,54 @@ class V27PerformanceAndUITests(unittest.TestCase):
             code, opt = api.handle_post("/api/prefixes/optimize", {"name": "default"})
             self.assertEqual(code, 200)
             self.assertEqual(opt["optimized"]["prefix"], "default")
+
+
+class V28CS2NativeTests(unittest.TestCase):
+    def test_cs2_prepare_config_and_launch_plan(self) -> None:
+        from mac_tonium.cs2 import check_cs2_readiness, prepare_cs2_launch
+
+        with tempfile.TemporaryDirectory() as tmp:
+            paths = get_paths(tmp).ensure()
+            cs2_exe = (
+                Path(tmp)
+                / "Counter-Strike Global Offensive"
+                / "game"
+                / "bin"
+                / "win64"
+                / "cs2.exe"
+            )
+            cs2_exe.parent.mkdir(parents=True, exist_ok=True)
+            cs2_exe.write_bytes(b"MZ" + b"\x00" * 64)
+
+            ready = check_cs2_readiness(cs2_path=cs2_exe, paths=paths, mock="apple-silicon")
+            self.assertTrue(ready["exe_found"])
+            self.assertEqual(ready["recommended_backend"], "dxmt")
+
+            res = prepare_cs2_launch(cs2_path=cs2_exe, offline=True, paths=paths, mock="apple-silicon")
+            self.assertIsNotNone(res["cfg_file"])
+            self.assertTrue(Path(res["cfg_file"]).exists())
+            self.assertIn("fps_max 0", Path(res["cfg_file"]).read_text(encoding="utf-8"))
+
+            plan = res["plan"]
+            self.assertEqual(plan["backend"], "dxmt")
+            self.assertEqual(plan["env"].get("MACTONIUM_CS2_NATIVE"), "1")
+            self.assertEqual(plan["env"].get("SDL_VIDEO_MINIMIZE_ON_FOCUS_LOSS"), "0")
+            self.assertIn("-dx11", plan["command"])
+            self.assertIn("-insecure", plan["command"])
+
+    def test_cs2_api_endpoints(self) -> None:
+        from mac_tonium.gui.server import MacToniumAPI
+
+        with tempfile.TemporaryDirectory() as tmp:
+            api = MacToniumAPI(mock="hackintosh-amd", base_dir=Path(tmp))
+            code, st = api.handle_get("/api/cs2/status", {})
+            self.assertEqual(code, 200)
+            self.assertEqual(st["cs2"]["recommended_backend"], "dxvk")
+
+            code, prep = api.handle_post("/api/cs2/prepare", {"offline": False})
+            self.assertEqual(code, 200)
+            self.assertEqual(prep["plan"]["backend"], "dxvk")
+            self.assertEqual(prep["plan"]["prefix"]["name"], "cs2")
 
 
 if __name__ == "__main__":

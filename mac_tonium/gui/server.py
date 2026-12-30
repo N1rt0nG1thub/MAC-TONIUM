@@ -15,6 +15,7 @@ from urllib.parse import parse_qs, urlparse
 
 from .. import __app_name__, __version__
 from ..config import Config, get_paths, load_config, save_config
+from ..cs2 import check_cs2_readiness, prepare_cs2_launch
 from ..diagnostics import analyze_log_text, build_diagnostic_report, format_report_markdown
 from ..fps_boost import compute_vram_mb, get_performance_telemetry, run_performance_benchmark
 from ..gamedb import BUILTIN_FIXES, add_game, get_all_fixes, load_library, remove_game, search_fixes
@@ -97,6 +98,10 @@ class MacToniumAPI:
         if path == "/api/perf/metrics":
             profile = detect_system(mock=mock)
             return 200, {"telemetry": get_performance_telemetry(profile, paths)}
+
+        if path == "/api/cs2/status":
+            cs2_path = (query.get("path") or [None])[0]
+            return 200, {"cs2": check_cs2_readiness(cs2_path=cs2_path, paths=paths, mock=mock)}
 
         if path == "/api/dashboard":
             profile = detect_system(mock=mock)
@@ -221,6 +226,14 @@ class MacToniumAPI:
 
         if path == "/api/perf/benchmark":
             return 200, {"benchmark": run_performance_benchmark(paths)}
+
+        if path == "/api/cs2/prepare":
+            return 200, prepare_cs2_launch(
+                cs2_path=payload.get("path") or None,
+                offline=bool(payload.get("offline", False)),
+                paths=paths,
+                mock=mock,
+            )
 
         if path == "/api/shaders/prewarm":
             game_id = payload.get("game_id") or None

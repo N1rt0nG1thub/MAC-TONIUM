@@ -239,7 +239,7 @@ function renderOverview() {
   const s = state.status;
   if (!s) return;
   const p = s.profile;
-  $("versionChip").textContent = `v${s.version || "2.7.0"}`;
+  $("versionChip").textContent = `v${s.version || "2.8.0"}`;
   $("heroCpu").textContent = `${p.cpu_brand || "CPU"} · ${p.memory_gb || "?"} GB RAM`;
   const gpu = p.primary_gpu;
   $("heroGpu").textContent = gpu
@@ -485,7 +485,7 @@ async function loadAllData() {
     state.demoMode = true;
     const key = state.selectedProfile === "live" ? "hackintosh-amd" : state.selectedProfile;
     const prof = DEMO_PROFILES[key] || DEMO_PROFILES["apple-silicon"];
-    state.status = { version: "2.7.0", profile: prof, runtimes: DEMO_RUNTIMES, config: state.config };
+    state.status = { version: "2.8.0", profile: prof, runtimes: DEMO_RUNTIMES, config: state.config };
     state.shaders = [{ scope: "total", file_count: 14, size_mb: 84.3 }];
     state.telemetry = {
       compiler_threads: Math.max(2, Math.floor((prof.cpu_cores || 8) / 2)),
@@ -730,6 +730,33 @@ async function prewarmShaders() {
   }
 }
 
+async function prepareCs2() {
+  if (state.demoMode) {
+    $("quickExeInput").value = "C:\\Program Files (x86)\\Steam\\steamapps\\common\\Counter-Strike Global Offensive\\game\\bin\\win64\\cs2.exe";
+    $("quickPresetSelect").value = "competitive";
+    switchTab("overview");
+    generatePlan();
+    return toast("CS2 настроен (Preview): -dx11 + competitive + mac_tonium.cfg");
+  }
+  try {
+    const res = await apiFetch("/api/cs2/prepare", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ mock: state.selectedProfile !== "live" ? state.selectedProfile : null }),
+    });
+    const plan = res.plan;
+    $("quickExeInput").value = plan.target;
+    $("quickPresetSelect").value = "competitive";
+    $("quickPlanBox").textContent = plan.shell_command;
+    $("quickPlanMeta").textContent = `CS2 Native Ready · ${plan.backend.toUpperCase()} · Prefix: ${plan.prefix.name}`;
+    switchTab("overview");
+    toast("🎯 CS2 готов к запуску! Префикс, конфиг и шейдеры настроены.");
+    loadAllData();
+  } catch (err) {
+    toast(err.message);
+  }
+}
+
 // Command Palette (Ctrl+K / Cmd+K)
 function openCmdPalette() {
   $("cmdPaletteModal").hidden = false;
@@ -743,6 +770,7 @@ function closeCmdPalette() {
 function renderCmdResults(query) {
   const q = (query || "").trim().toLowerCase();
   const actions = [
+    { title: "🎯 Counter-Strike 2: Подготовить и настроить (v2.8.0)", sub: "Action · Native CS2", run: () => prepareCs2() },
     { title: "⚡ Полная оптимизация (Префикс + Шейдеры)", sub: "Action · Performance", run: () => { switchTab("performance"); runFullOptimization(); } },
     { title: "⏱ Запустить бенчмарк MAC-TONIUM", sub: "Action · Performance", run: () => { switchTab("performance"); runBenchmark(); } },
     { title: "+ Добавить Windows-игру", sub: "Action · Library", run: () => { $("addGameModal").hidden = false; } },
@@ -795,6 +823,7 @@ document.querySelectorAll("#ratingFilters .pill").forEach((pill) => {
 });
 
 // Performance & Command Palette wiring
+$("prepareCs2Btn").addEventListener("click", prepareCs2);
 $("quickOptimizeBtn").addEventListener("click", runFullOptimization);
 $("optimizeAllBtn").addEventListener("click", runFullOptimization);
 $("runBenchBtn").addEventListener("click", runBenchmark);

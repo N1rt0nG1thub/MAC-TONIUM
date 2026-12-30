@@ -12,6 +12,7 @@ from . import __app_name__, __description__, __version__
 from .anticheat import check_game_anticheat
 from .bundler import create_game_app_bundle, create_launcher_app_bundle
 from .config import Config, VALID_BACKENDS, VALID_WIN_VERSIONS, get_paths, load_config, save_config
+from .cs2 import check_cs2_readiness, prepare_cs2_launch
 from .diagnostics import (
     analyze_log_file,
     collect_crash_logs,
@@ -638,6 +639,55 @@ def _cmd_perf(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_cs2(args: argparse.Namespace) -> int:
+    paths = get_paths()
+    if args.prepare or args.run:
+        res = prepare_cs2_launch(
+            cs2_path=args.path,
+            offline=args.offline,
+            paths=paths,
+            mock=args.mock,
+        )
+        if args.run:
+            from .launcher import LaunchPlan
+            from .prefixes import ensure_prefix
+
+            plan_dict = dict(res["plan"])
+            plan_dict["prefix"] = ensure_prefix(plan_dict["prefix"]["name"], paths)
+            plan = LaunchPlan(**plan_dict)
+            rc = execute_launch(plan, dry_run=args.dry_run)
+            if args.json:
+                res["exit_code"] = rc
+                _print_json(res)
+            else:
+                print(f"CS2 запущен (код выхода: {rc})" if not args.dry_run else f"CS2 dry-run: {plan.shell_command}")
+            return rc
+        if args.json:
+            _print_json(res)
+            return 0
+        r = res["readiness"]
+        print(f"=== {__app_name__} v{__version__} — CS2 Подготовка ===")
+        print(f"Префикс:   {r['prefix_name']} (VRAM {res['optimized_prefix']['vram_mb']} MB)")
+        print(f"Бэкенд:    {r['recommended_backend'].upper()}")
+        print(f"Потоки:    {r['compiler_threads']}")
+        if res["cfg_file"]:
+            print(f"Автоконфиг:{res['cfg_file']}")
+        print(f"Команда:   {res['plan']['shell_command']}")
+        return 0
+
+    status = check_cs2_readiness(cs2_path=args.path, paths=paths, mock=args.mock)
+    if args.json:
+        _print_json(status)
+        return 0
+    print(f"=== {__app_name__} v{__version__} — CS2 Readiness ===")
+    print(f"cs2.exe:   {status['exe_path'] or 'не найден (укажите --path)'}")
+    print(f"Бэкенд:    {status['recommended_backend'].upper()} ({'OK' if status['backend_installed'] else 'НЕТ'})")
+    print(f"Wine:      {'OK' if status['wine_installed'] else 'НЕТ'}")
+    print(f"Префикс:   {status['prefix_name']} ({'OK' if status['prefix_ready'] else 'будет создан при --prepare'})")
+    print(f"Флаги:     {' '.join(status['launch_flags'])}")
+    return 0
+
+
 def _cmd_gui(args: argparse.Namespace) -> int:
     from .gui.server import serve_gui
 
@@ -1039,6 +1089,17 @@ def build_parser() -> argparse.ArgumentParser:
     p_perf.add_argument("--mock", help="Симуляция платформы")
     p_perf.add_argument("--json", action="store_true")
     p_perf.set_defaults(func=_cmd_perf)
+
+    # cs2
+    p_cs2 = sub.add_parser("cs2", help="Нативная поддержка, автонастройка и запуск Counter-Strike 2")
+    p_cs2.add_argument("--path", help="Путь к cs2.exe")
+    p_cs2.add_argument("--prepare", action="store_true", help="Создать/оптимизировать префикс cs2 и mac_tonium.cfg")
+    p_cs2.add_argument("--run", action="store_true", help="Подготовить и запустить CS2")
+    p_cs2.add_argument("--offline", action="store_true", help="Добавить -insecure для игры с ботами/LAN")
+    p_cs2.add_argument("--dry-run", action="store_true")
+    p_cs2.add_argument("--mock", help="Симуляция платформы")
+    p_cs2.add_argument("--json", action="store_true")
+    p_cs2.set_defaults(func=_cmd_cs2)
 
     # gui
     p_gui = sub.add_parser("gui", help="Запустить графический лаунчер MAC-TONIUM (localhost)")

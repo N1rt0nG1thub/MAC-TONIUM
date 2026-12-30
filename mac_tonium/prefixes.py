@@ -56,8 +56,10 @@ def build_mac_registry_patch(
     win_version: str = "win10",
     retina_mode: bool = False,
     hackintosh_safe: bool = False,
+    vram_mb: int = 4096,
+    csmt: bool = True,
 ) -> str:
-    """Generate a Wine .reg file with sane gaming defaults for macOS & Hackintosh."""
+    """Generate a Wine .reg file with gaming & performance defaults for macOS & Hackintosh."""
     version_map = {
         "win11": ("10.0", "22631"),
         "win10": ("10.0", "19045"),
@@ -67,10 +69,11 @@ def build_mac_registry_patch(
     nt_ver, build = version_map.get(win_version, version_map["win10"])
     dpi = 192 if retina_mode else 96
     audio_driver = "coreaudio" if not hackintosh_safe else "coreaudio"
+    csmt_val = "dword:00000001" if csmt else "dword:00000000"
 
     return (
         "Windows Registry Editor Version 5.00\n\n"
-        "; MAC-TONIUM Gaming Prefix Defaults\n\n"
+        "; MAC-TONIUM Gaming Prefix Defaults (v2.7.0)\n\n"
         "[HKEY_CURRENT_USER\\Software\\Wine]\n"
         f'"Version"="{win_version}"\n\n'
         "[HKEY_LOCAL_MACHINE\\Software\\Microsoft\\Windows NT\\CurrentVersion]\n"
@@ -80,6 +83,13 @@ def build_mac_registry_patch(
         f'"RetinaMode"="{"Y" if retina_mode else "N"}"\n'
         '"AllowSetGamma"="N"\n'
         '"CaptureDisplaysForFullscreen"="N"\n\n'
+        "[HKEY_CURRENT_USER\\Software\\Wine\\Direct3D]\n"
+        f'"VideoMemorySize"="{max(1024, int(vram_mb))}"\n'
+        f'"csmt"={csmt_val}\n'
+        '"StrictDrawOrdering"="disabled"\n'
+        '"OffscreenRenderingMode"="fbo"\n\n'
+        "[HKEY_CURRENT_USER\\Software\\Wine\\WineDbg]\n"
+        '"ShowCrashDialog"=dword:00000000\n\n'
         "[HKEY_CURRENT_USER\\Control Panel\\Desktop]\n"
         f'"LogPixels"=dword:{dpi:08x}\n\n'
         "[HKEY_CURRENT_USER\\Software\\Wine\\DirectInput]\n"
@@ -308,3 +318,55 @@ def unix_to_win_path(unix_path: str, prefix_path: Path) -> str:
 def prefix_dir_join(base: Path, rest: str) -> Path:
     parts = [p for p in rest.split("/") if p]
     return base.joinpath(*parts)
+
+
+def optimize_prefix(
+    name: str,
+    vram_mb: int = 4096,
+    paths: Optional[Paths] = None,
+) -> Dict[str, Any]:
+    """Apply performance registry tweaks and clean temporary files inside a prefix."""
+    info = ensure_prefix(name, paths)
+    prefix_dir = Path(info.path)
+
+    # 1. Write updated performance registry patch
+    reg_file = prefix_dir / "mac-tonium-defaults.reg"
+    reg_file.write_text(
+        build_mac_registry_patch(
+            win_version=info.win_version,
+            retina_mode=info.retina_mode,
+            vram_mb=vram_mb,
+            csmt=True,
+        ),
+        encoding="utf-8",
+    )
+
+    # 2. Clean stale temp/log files inside drive_c
+    freed_bytes = 0
+    removed_files = 0
+    temp_dirs = [prefix_dir / "drive_c" / "windows" / "Temp"]
+    users_dir = prefix_dir / "drive_c" / "users"
+    if users_dir.exists():
+        for user_dir in users_dir.iterdir():
+            if user_dir.is_dir():
+                temp_dirs.append(user_dir / "Temp")
+
+    for tdir in temp_dirs:
+        if not tdir.exists():
+            continue
+        for item in list(tdir.rglob("*")):
+            if item.is_file() and not item.is_symlink():
+                try:
+                    freed_bytes += item.stat().st_size
+                    item.unlink()
+                    removed_files += 1
+                except OSError:
+                    pass
+
+    return {
+        "prefix": info.name,
+        "reg_file": str(reg_file),
+        "vram_mb": max(1024, int(vram_mb)),
+        "removed_files": removed_files,
+        "freed_mb": round(freed_bytes / (1024 * 1024), 2),
+    }

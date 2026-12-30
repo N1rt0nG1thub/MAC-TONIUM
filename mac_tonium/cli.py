@@ -19,6 +19,7 @@ from .diagnostics import (
     run_deep_doctor,
 )
 from .engine_detect import detect_game_engine
+from .fps_boost import compute_vram_mb, get_performance_telemetry, run_performance_benchmark
 from .gamedb import add_game, load_library, remove_game, search_fixes, sync_recipes_from_github
 from .hardware import detect_system
 from .installer_helper import run_installer
@@ -30,6 +31,7 @@ from .prefixes import (
     get_prefix,
     list_prefixes,
     move_prefix,
+    optimize_prefix,
     prefix_size_mb,
     unix_to_win_path,
     win_to_unix_path,
@@ -52,7 +54,13 @@ from .scanners import (
     scan_steam_library,
 )
 from .setup_wizard import run_setup, self_update
-from .shaders import clear_shader_cache, export_shader_cache, import_shader_cache, inspect_shader_caches
+from .shaders import (
+    clear_shader_cache,
+    export_shader_cache,
+    import_shader_cache,
+    inspect_shader_caches,
+    prewarm_shader_cache,
+)
 from .steam_compat import export_steam_compat_tool, inject_native_steam
 from .tuning import VALID_HUD_MODES, VALID_PRESETS, VALID_VSYNC_MODES, list_tuning_presets
 from .wine_manager import (
@@ -596,6 +604,40 @@ def _cmd_presets(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_perf(args: argparse.Namespace) -> int:
+    paths = get_paths()
+    profile = detect_system(mock=args.mock)
+    result: dict = {"telemetry": get_performance_telemetry(profile, paths)}
+
+    if args.optimize:
+        vram = compute_vram_mb(profile)
+        result["optimized"] = optimize_prefix(args.prefix, vram_mb=vram, paths=paths)
+    if args.prewarm:
+        result["prewarm"] = prewarm_shader_cache(paths=paths)
+    if args.bench:
+        result["benchmark"] = run_performance_benchmark(paths=paths)
+
+    if args.json:
+        _print_json(result)
+        return 0
+
+    t = result["telemetry"]
+    print(f"=== {__app_name__} v{__version__} — Performance Engine ===")
+    print(f"Compiler Threads:  {t['compiler_threads']} (CPU cores: {t['cpu_cores']})")
+    print(f"Auto VRAM:         {t['vram_mb']} MB")
+    print(f"Shader Cache:      {t['shader_cache_mb']} MB ({t['shader_cache_files']} files)")
+    if "optimized" in result:
+        o = result["optimized"]
+        print(f"Prefix Optimized:  {o['prefix']} (VRAM={o['vram_mb']} MB, cleaned {o['removed_files']} files / {o['freed_mb']} MB)")
+    if "prewarm" in result:
+        w = result["prewarm"]
+        print(f"Shaders Prewarmed: {w['files_warmed']} files ({w['size_mb']} MB) in {w['duration_ms']} ms")
+    if "benchmark" in result:
+        b = result["benchmark"]
+        print(f"Benchmark:         {b['recipes_loaded']} recipes in {b['load_ms']} ms | {b['lookups']} lookups in {b['lookup_total_ms']} ms ({b['avg_lookup_us']} us/op)")
+    return 0
+
+
 def _cmd_gui(args: argparse.Namespace) -> int:
     from .gui.server import serve_gui
 
@@ -987,6 +1029,16 @@ def build_parser() -> argparse.ArgumentParser:
     p_lg.add_argument("--out", help="Сохранить объединённый лог в файл")
     p_lg.add_argument("--json", action="store_true")
     p_lg.set_defaults(func=_cmd_logs)
+
+    # perf
+    p_perf = sub.add_parser("perf", help="Телеметрия, оптимизация префикса, прогрев шейдеров и бенчмарк")
+    p_perf.add_argument("-p", "--prefix", default="default")
+    p_perf.add_argument("--optimize", action="store_true", help="Оптимизировать реестр и очистить temp префикса")
+    p_perf.add_argument("--prewarm", action="store_true", help="Прогреть шейдерный кэш в RAM")
+    p_perf.add_argument("--bench", action="store_true", help="Запустить микро-бенчмарк")
+    p_perf.add_argument("--mock", help="Симуляция платформы")
+    p_perf.add_argument("--json", action="store_true")
+    p_perf.set_defaults(func=_cmd_perf)
 
     # gui
     p_gui = sub.add_parser("gui", help="Запустить графический лаунчер MAC-TONIUM (localhost)")

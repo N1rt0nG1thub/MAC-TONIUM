@@ -1,9 +1,11 @@
-/* MAC-TONIUM Interactive Launcher UI (Live API + Standalone Preview Mode) */
+/* MAC-TONIUM v2.7.0 Interactive Launcher UI (Live API + Standalone Preview Mode) */
 
 const I18N = {
   ru: {
     brand_sub: "Proton для macOS",
+    cmd_search: "Быстрый поиск…",
     nav_overview: "Обзор",
+    nav_performance: "Производительность",
     nav_library: "Библиотека",
     nav_fixes: "База игр",
     nav_prefixes: "Префиксы",
@@ -12,12 +14,17 @@ const I18N = {
     nav_settings: "Настройки",
     sim_profile: "Профиль железа",
     prof_live: "Текущая система",
+    quick_optimize: "⚡ Ускорить",
     add_game: "+ Добавить игру",
     rec_backend: "Рекомендуемый бэкенд",
     notes_title: "Диагностика и рекомендации",
     quick_launch: "Генератор команды запуска (Proton-style)",
     build_plan: "План",
     copy: "Копировать",
+    perf_title: "Аппаратное ускорение и оптимизация",
+    perf_desc: "Автоматический расчёт потоков компиляции шейдеров, VRAM, прогрев кэша в RAM и очистка префиксов.",
+    perf_active_tweaks: "Активные системные оптимизации",
+    perf_bench_title: "Результаты бенчмарка и прогрева",
     library_desc: "Ваши добавленные Windows-игры с автоматическими фиксами из базы MAC-TONIUM.",
     col_game: "Игра",
     col_rating: "Рейтинг",
@@ -39,6 +46,7 @@ const I18N = {
     add: "Добавить",
     titles: {
       overview: ["Обзор системы", "Слой совместимости Windows-игр для macOS (Apple Silicon / Intel) и Hackintosh"],
+      performance: ["Производительность и тюнинг", "Реальная оптимизация потоков, VRAM, префиксов и шейдерного кэша"],
       library: ["Библиотека игр", "Управление Windows-играми и планами запуска"],
       fixes: ["База совместимости игр", "Готовые профили DXMT / D3DMetal / DXVK и winetricks"],
       prefixes: ["Префиксы (Bottles)", "Изолированные окружения Windows drive_c"],
@@ -49,7 +57,9 @@ const I18N = {
   },
   en: {
     brand_sub: "Proton for macOS",
+    cmd_search: "Quick search…",
     nav_overview: "Overview",
+    nav_performance: "Performance",
     nav_library: "Library",
     nav_fixes: "Game DB",
     nav_prefixes: "Prefixes",
@@ -58,12 +68,17 @@ const I18N = {
     nav_settings: "Settings",
     sim_profile: "Hardware profile",
     prof_live: "Current host",
+    quick_optimize: "⚡ Boost Now",
     add_game: "+ Add Game",
     rec_backend: "Recommended backend",
     notes_title: "Diagnostics & Notes",
     quick_launch: "Proton-style Launch Command Builder",
     build_plan: "Plan",
     copy: "Copy",
+    perf_title: "Hardware Acceleration & Engine Tuning",
+    perf_desc: "Dynamic shader compiler threads, VRAM auto-sizing, RAM page-cache pre-warming & prefix cleanup.",
+    perf_active_tweaks: "Active System Optimizations",
+    perf_bench_title: "Benchmark & Pre-warm Results",
     library_desc: "Your Windows games with automatic MAC-TONIUM database fixes.",
     col_game: "Game",
     col_rating: "Rating",
@@ -85,6 +100,7 @@ const I18N = {
     add: "Add",
     titles: {
       overview: ["System Overview", "Windows game compatibility layer for macOS (Apple Silicon / Intel) & Hackintosh"],
+      performance: ["Performance & Tuning", "Real thread scheduling, VRAM sizing, prefix cleanup & shader pre-warming"],
       library: ["Game Library", "Manage Windows games and launch plans"],
       fixes: ["Game Compatibility DB", "Curated DXMT / D3DMetal / DXVK & winetricks profiles"],
       prefixes: ["Prefixes (Bottles)", "Isolated Windows drive_c environments"],
@@ -95,7 +111,6 @@ const I18N = {
   },
 };
 
-// Built-in standalone preview profiles when opened directly without Python server
 const DEMO_PROFILES = {
   "apple-silicon": {
     os_name: "macOS", os_version: "15.2", os_major: 15, arch: "arm64",
@@ -120,54 +135,51 @@ const DEMO_PROFILES = {
     os_name: "macOS", os_version: "13.6.9", os_major: 13, arch: "x86_64",
     cpu_brand: "Intel Core i5-10400", cpu_cores: 6, memory_gb: 16, model_identifier: "iMac20,1",
     platform_kind: "hackintosh", is_macos: true, is_apple_silicon: false, is_hackintosh: true,
-    bootloader: "OpenCore", bootloader_version: "REL-099", hackintosh_kexts: ["Lilu", "WhateverGreen", "VirtualSMC", "AppleALC"],
-    rosetta2_installed: true, avx2_supported: true, recommended_backend: "dxvk",
+    bootloader: "OpenCore", bootloader_version: "REL-099", hackintosh_kexts: ["Lilu", "WhateverGreen", "VirtualSMC"],
+    rosetta2_installed: false, avx2_supported: true, recommended_backend: "dxvk",
     primary_gpu: { name: "Intel UHD Graphics 630", vendor: "intel", vram_mb: 1536, metal_version: "metal2" },
-    notes: ["Hackintosh Intel iGPU: включён безопасный режим с DXVK-macOS."],
-    warnings: ["Встроенная графика Intel: ограничена VRAM, при артефактах используйте WineD3D."],
+    notes: ["Hackintosh (OpenCore) на встроенной Intel UHD 630.", "Рекомендуется DXVK-macOS + лёгкие DX9/DX11 игры."],
+    warnings: ["Для iGPU лучше отключить тяжёлые шейдеры и выставить 720p."],
   },
   "intel-mac": {
     os_name: "macOS", os_version: "14.6", os_major: 14, arch: "x86_64",
-    cpu_brand: "Intel Core i9-9980HK", cpu_cores: 8, memory_gb: 32, model_identifier: "MacBookPro16,1",
+    cpu_brand: "Intel Core i9-9880H", cpu_cores: 8, memory_gb: 16, model_identifier: "MacBookPro16,1",
     platform_kind: "intel_mac", is_macos: true, is_apple_silicon: false, is_hackintosh: false,
-    rosetta2_installed: true, avx2_supported: true, recommended_backend: "dxmt",
-    primary_gpu: { name: "AMD Radeon Pro 5500M", vendor: "amd", vram_mb: 8192, metal_version: "metal3" },
-    notes: ["AMD Radeon Pro 5500M с Metal 3: оптимальны DXMT и DXVK-macOS."],
+    rosetta2_installed: false, avx2_supported: true, recommended_backend: "dxvk",
+    primary_gpu: { name: "AMD Radeon Pro 5500M", vendor: "amd", vram_mb: 4096, metal_version: "metal2" },
+    notes: ["Intel Mac с AMD Radeon Pro 5500M: оптимален DXVK-macOS + MoltenVK."],
     warnings: [],
   },
 };
 
-const DEMO_FIXES = [
-  { id: "cyberpunk-2077", title: "Cyberpunk 2077", rating: "gold", recommended_backend: "d3dmetal", hackintosh_backend: "dxmt", winetricks: ["vcrun2022"], dll_overrides: {}, notes: "Apple Silicon: D3DMetal (DX12). AMD Hackintosh: DXMT." },
-  { id: "elden-ring", title: "Elden Ring", rating: "gold", recommended_backend: "d3dmetal", hackintosh_backend: "dxvk", winetricks: ["vcrun2022"], dll_overrides: {}, notes: "EAC требует оффлайн-режима." },
-  { id: "witcher-3", title: "The Witcher 3: Wild Hunt", rating: "platinum", recommended_backend: "dxmt", hackintosh_backend: "dxmt", winetricks: ["vcrun2019", "d3dcompiler_47"], dll_overrides: {}, notes: "Отличный FPS на DX11 через DXMT." },
-  { id: "skyrim-se", title: "Skyrim Special Edition", rating: "platinum", recommended_backend: "dxmt", hackintosh_backend: "dxmt", winetricks: ["vcrun2022", "xact"], dll_overrides: { xaudio2_7: "n,b" }, notes: "xaudio2_7=n,b чинит звук на CoreAudio." },
-  { id: "bg3", title: "Baldur's Gate 3", rating: "platinum", recommended_backend: "dxmt", hackintosh_backend: "dxmt", winetricks: [], dll_overrides: {}, notes: "Запускайте bg3_dx11.exe с DXMT." },
-  { id: "gta-v", title: "Grand Theft Auto V", rating: "silver", recommended_backend: "dxmt", hackintosh_backend: "dxvk", winetricks: ["vcrun2019", "d3dcompiler_47"], dll_overrides: {}, notes: "Сюжет стабилен; онлайн ограничен античитом." },
-  { id: "rdr2", title: "Red Dead Redemption 2", rating: "silver", recommended_backend: "d3dmetal", hackintosh_backend: "dxvk", winetricks: ["vcrun2022"], dll_overrides: {}, notes: "Минимум 16 ГБ RAM и macOS 14+." },
-  { id: "hollow-knight", title: "Hollow Knight", rating: "platinum", recommended_backend: "dxmt", hackintosh_backend: "dxvk", winetricks: [], dll_overrides: {}, notes: "Работает идеально даже на Intel iGPU." },
-  { id: "stardew-valley", title: "Stardew Valley", rating: "platinum", recommended_backend: "wined3d", hackintosh_backend: "wined3d", winetricks: [], dll_overrides: {}, notes: "Отлично работает через WineD3D." },
+const DEMO_RUNTIMES = [
+  { id: "wine", name: "Wine (CrossOver / Gcenx)", installed: true, path: "/Applications/CrossOver.app/Contents/SharedSupport/CrossOver/bin/wine64", description: "Основной Windows API транслятор" },
+  { id: "dxmt", name: "DXMT (D3D11 → Metal)", installed: true, path: "~/Library/Application Support/MAC-TONIUM/runtimes/dxmt", description: "Высокопроизводительный open-source D3D11 поверх Metal" },
+  { id: "d3dmetal", name: "D3DMetal (Apple GPTK)", installed: true, apple_silicon_only: true, path: "/Library/Frameworks/D3DMetal.framework", description: "Официальный DX11/DX12 транслятор Apple" },
+  { id: "dxvk", name: "DXVK-macOS", installed: true, path: "~/Library/Application Support/MAC-TONIUM/runtimes/dxvk", description: "Direct3D 9/10/11 поверх Vulkan (MoltenVK)" },
+  { id: "moltenvk", name: "MoltenVK", installed: true, path: "/opt/homebrew/lib/libMoltenVK.dylib", description: "Транслятор Vulkan → Apple Metal" },
+  { id: "winetricks", name: "Winetricks", installed: true, path: "/opt/homebrew/bin/winetricks", description: "Установка vcrun, dxvk, шрифтов и кодеков" },
 ];
 
-const DEMO_RUNTIMES = [
-  { id: "wine", name: "Wine Engine", installed: true, path: "/Applications/CrossOver.app/.../wine64", description: "Основной слой трансляции Windows API.", manifest: { brew: "brew install --cask --no-quarantine gcenx/wine/wine-crossover" } },
-  { id: "dxmt", name: "DXMT (D3D10/11 → Metal)", installed: true, path: "~/Library/Application Support/MAC-TONIUM/runtimes/dxmt", description: "Нативный транслятор D3D10/11 в Metal.", manifest: { brew: "github.com/3Shain/dxmt" } },
-  { id: "d3dmetal", name: "D3DMetal (GPTK)", installed: false, path: null, apple_silicon_only: true, description: "Apple Game Porting Toolkit (DX11/12 → Metal 3).", manifest: { brew: "Apple Developer Portal (macOS 14+ Apple Silicon)" } },
-  { id: "dxvk", name: "DXVK-macOS", installed: true, path: "~/Library/Application Support/MAC-TONIUM/runtimes/dxvk", description: "D3D9/10/11 → Vulkan поверх MoltenVK.", manifest: { brew: "github.com/Gcenx/DXVK-macOS" } },
-  { id: "moltenvk", name: "MoltenVK", installed: true, path: "/opt/homebrew/lib/libMoltenVK.dylib", description: "Vulkan поверх Apple Metal.", manifest: { brew: "brew install molten-vk" } },
-  { id: "winetricks", name: "Winetricks", installed: true, path: "/opt/homebrew/bin/winetricks", description: "Установка vcrun, dotnet, шрифтов и библиотек.", manifest: { brew: "brew install winetricks" } },
+const DEMO_FIXES = [
+  { id: "witcher3", title: "The Witcher 3: Wild Hunt", rating: "platinum", recommended_backend: "dxmt", hackintosh_backend: "dxmt", winetricks: ["vcrun2022"], dll_overrides: {}, notes: "DX11 (--launcher-skip) идеально работает на DXMT." },
+  { id: "cyberpunk2077", title: "Cyberpunk 2077", rating: "gold", recommended_backend: "d3dmetal", hackintosh_backend: "dxmt", winetricks: ["vcrun2022"], dll_overrides: {}, notes: "Apple Silicon: D3DMetal; Hackintosh AMD: DXMT + FSR." },
+  { id: "eldenring", title: "Elden Ring", rating: "gold", recommended_backend: "d3dmetal", hackintosh_backend: "dxvk", winetricks: ["vcrun2022"], dll_overrides: {}, notes: "Одиночный режим с отключённым EAC." },
+  { id: "gta5", title: "Grand Theft Auto V", rating: "gold", recommended_backend: "dxvk", hackintosh_backend: "dxvk", winetricks: ["vcrun2019"], dll_overrides: {}, notes: "Сюжетный режим; DXVK даёт ровный frame-time." },
+  { id: "skyrimse", title: "Skyrim Special Edition", rating: "platinum", recommended_backend: "dxmt", hackintosh_backend: "dxmt", winetricks: ["vcrun2022", "xact"], dll_overrides: { xaudio2_7: "n,b" }, notes: "xaudio2_7=n,b убирает хрип звука." },
 ];
 
 const state = {
   lang: "ru",
-  demoMode: false,
-  selectedProfile: "live",
   activeTab: "overview",
-  ratingFilter: "all",
+  selectedProfile: "live",
+  demoMode: false,
   status: null,
   games: [],
   fixes: [],
   prefixes: [],
+  shaders: [],
+  telemetry: null,
   config: {
     default_backend: "auto",
     hackintosh_safe_mode: "auto",
@@ -182,7 +194,8 @@ const state = {
     fsr_enabled: false,
     retina_mode: false,
   },
-  shaders: [],
+  ratingFilter: "all",
+  lastInspectorCmd: "",
 };
 
 const $ = (id) => document.getElementById(id);
@@ -192,7 +205,7 @@ function toast(msg) {
   el.textContent = msg;
   el.hidden = false;
   clearTimeout(toast._t);
-  toast._t = setTimeout(() => { el.hidden = true; }, 2600);
+  toast._t = setTimeout(() => { el.hidden = true; }, 3200);
 }
 
 async function apiFetch(url, options) {
@@ -205,14 +218,14 @@ async function apiFetch(url, options) {
 function applyLang() {
   const dict = I18N[state.lang];
   document.querySelectorAll("[data-i18n]").forEach((el) => {
-    const key = el.getAttribute("data-i18n");
+    const key = el.dataset.i18n;
     if (dict[key]) el.textContent = dict[key];
   });
-  const [title, sub] = dict.titles[state.activeTab];
-  $("pageTitle").textContent = title;
-  $("pageSubtitle").textContent = sub;
   $("langRu").classList.toggle("active", state.lang === "ru");
   $("langEn").classList.toggle("active", state.lang === "en");
+  const [title, sub] = dict.titles[state.activeTab] || dict.titles.overview;
+  $("pageTitle").textContent = title;
+  $("pageSubtitle").textContent = sub;
 }
 
 function switchTab(tab) {
@@ -226,33 +239,30 @@ function renderOverview() {
   const s = state.status;
   if (!s) return;
   const p = s.profile;
-  $("versionChip").textContent = `v${s.version}`;
-
-  const badges = [];
-  if (p.is_apple_silicon) badges.push(`<span class="chip chip-silicon">Apple Silicon</span>`);
-  else if (p.is_hackintosh) badges.push(`<span class="chip chip-hack">Hackintosh · ${p.bootloader || "EFI"}</span>`);
-  else if (p.platform_kind === "intel_mac") badges.push(`<span class="chip">Intel Mac</span>`);
-  else badges.push(`<span class="chip">${p.os_name} (${p.arch})</span>`);
-
-  badges.push(`<span class="chip">${p.os_name} ${p.os_version}</span>`);
-  if (p.rosetta2_installed) badges.push(`<span class="chip chip-ok">Rosetta 2</span>`);
-  (p.hackintosh_kexts || []).slice(0, 4).forEach((k) => badges.push(`<span class="chip">${k}</span>`));
-
-  $("heroBadges").innerHTML = badges.join("");
-  $("heroCpu").textContent = p.cpu_brand;
-  $("heroGpu").textContent = p.primary_gpu
-    ? `${p.primary_gpu.name} · ${p.primary_gpu.vram_mb} MB VRAM · ${p.primary_gpu.vendor.toUpperCase()}`
-    : `${p.model_identifier} · ${p.arch}`;
+  $("versionChip").textContent = `v${s.version || "2.7.0"}`;
+  $("heroCpu").textContent = `${p.cpu_brand || "CPU"} · ${p.memory_gb || "?"} GB RAM`;
+  const gpu = p.primary_gpu;
+  $("heroGpu").textContent = gpu
+    ? `${gpu.name} (${gpu.metal_version || "Metal"}, ${gpu.vram_mb || "?"} MB VRAM)`
+    : "GPU: Integrated / Unknown";
   $("heroBackend").textContent = (p.recommended_backend || "dxmt").toUpperCase();
-  $("heroMetal").textContent = p.primary_gpu ? p.primary_gpu.metal_version.toUpperCase() : "Metal —";
+  $("heroMetal").textContent = gpu ? (gpu.metal_version || "Metal").toUpperCase() : "Metal";
+
+  const badges = [`<span class="chip">${p.os_name} ${p.os_version} (${p.arch})</span>`];
+  if (p.is_apple_silicon) badges.push(`<span class="chip chip-silicon">Apple Silicon</span>`);
+  if (p.is_hackintosh) badges.push(`<span class="chip chip-hack">Hackintosh · ${p.bootloader || "OpenCore"}</span>`);
+  if (p.rosetta2_installed) badges.push(`<span class="chip chip-ok">Rosetta 2</span>`);
+  if (p.avx2_supported) badges.push(`<span class="chip chip-ok">AVX2</span>`);
+  $("heroBadges").innerHTML = badges.join("");
 
   const installedCount = (s.runtimes || []).filter((r) => r.installed).length;
+  const t = state.telemetry || {};
   $("statsGrid").innerHTML = [
     ["RAM", `${p.memory_gb || 0} GB`],
-    ["CPU Cores", `${p.cpu_cores || 0}`],
+    ["CPU / Compiler", `${p.cpu_cores || 0} cores · ${t.compiler_threads || Math.max(2, Math.floor((p.cpu_cores || 4) / 2))} thr`],
+    ["Auto VRAM", `${t.vram_mb || 4096} MB`],
     ["Runtimes", `${installedCount} / ${(s.runtimes || []).length}`],
-    ["Prefixes", `${state.prefixes.length}`],
-    ["Library", `${state.games.length}`],
+    ["Prefixes / Games", `${state.prefixes.length} / ${state.games.length}`],
   ]
     .map(([k, v]) => `<div class="stat-card"><div class="stat-label">${k}</div><div class="stat-val">${v}</div></div>`)
     .join("");
@@ -262,6 +272,37 @@ function renderOverview() {
   (p.warnings || []).forEach((w) => list.push(`<li class="warn">⚠ ${w}</li>`));
   if (!list.length) list.push(`<li class="muted">Система готова к запуску игр.</li>`);
   $("notesList").innerHTML = list.join("");
+}
+
+function renderPerformance() {
+  const t = state.telemetry || {
+    compiler_threads: 4,
+    vram_mb: 8192,
+    shader_cache_mb: 0,
+    shader_cache_files: 0,
+    prefix_count: state.prefixes.length,
+    optimizations: [
+      "Hardware-tuned compiler threads",
+      "Unified/GPU VRAM auto-sizing",
+      "Wine staging RT priority + MALLOC_NANO_ZONE",
+      "Zero-logging runtime (WINEDEBUG=-all, MVK_LOG=0)",
+      "OS page-cache shader pre-warming",
+      "caffeinate + taskpolicy -B (macOS)",
+    ],
+  };
+
+  $("perfTelemetryGrid").innerHTML = [
+    ["Shader Compiler Threads", `${t.compiler_threads}`],
+    ["Direct3D Auto VRAM", `${t.vram_mb} MB`],
+    ["Shader Cache", `${(t.shader_cache_mb || 0).toFixed(2)} MB (${t.shader_cache_files || 0})`],
+    ["Managed Prefixes", `${t.prefix_count ?? state.prefixes.length}`],
+  ]
+    .map(([k, v]) => `<div class="stat-card"><div class="stat-label">${k}</div><div class="stat-val">${v}</div></div>`)
+    .join("");
+
+  $("perfTweaksList").innerHTML = (t.optimizations || [])
+    .map((item) => `<li>✓ ${item}</li>`)
+    .join("");
 }
 
 function renderGames() {
@@ -285,6 +326,7 @@ function renderGames() {
         ${g.notes ? `<div class="muted small">${g.notes}</div>` : ""}
         <div class="item-actions">
           <button class="btn btn-primary btn-sm" onclick="planFromLibrary('${g.id}')">Запуск / План</button>
+          <button class="btn btn-ghost btn-sm" onclick="inspectGame('${g.id}')">Детали</button>
           <button class="btn btn-danger btn-sm" onclick="deleteGame('${g.id}')">Удалить</button>
         </div>
       </div>`
@@ -333,6 +375,8 @@ function renderPrefixes() {
           <span class="chip">${(p.size_mb ?? 0).toFixed(2)} MB</span>
         </div>
         <div class="item-actions">
+          <button class="btn btn-accent btn-sm" onclick="optimizePrefix('${p.name}')">⚡ Оптимизировать</button>
+          <button class="btn btn-ghost btn-sm" onclick="backupPrefixSaves('${p.name}')">💾 Бэкап</button>
           <button class="btn btn-danger btn-sm" onclick="deletePrefix('${p.name}')">Удалить</button>
         </div>
       </div>`
@@ -406,6 +450,7 @@ function renderShaders() {
 
 function renderAll() {
   renderOverview();
+  renderPerformance();
   renderGames();
   renderFixes();
   renderPrefixes();
@@ -418,27 +463,45 @@ async function loadAllData() {
   const mockParam = state.selectedProfile !== "live" ? `?mock=${encodeURIComponent(state.selectedProfile)}` : "";
   try {
     if (window.location.protocol === "file:") throw new Error("file-preview");
-    const [status, games, fixes, prefixes, shaders] = await Promise.all([
-      apiFetch(`/api/status${mockParam}`),
-      apiFetch("/api/games"),
-      apiFetch("/api/fixes"),
-      apiFetch("/api/prefixes"),
-      apiFetch("/api/shaders"),
-    ]);
+    const dash = await apiFetch(`/api/dashboard${mockParam}`);
     state.demoMode = false;
-    state.status = status;
-    state.config = status.config;
-    state.games = games.games;
-    state.fixes = fixes.fixes;
-    state.prefixes = prefixes.prefixes;
-    state.shaders = shaders.caches || [];
+    state.status = {
+      app: dash.app,
+      version: dash.version,
+      profile: dash.profile,
+      runtimes: dash.runtimes,
+      config: dash.config,
+      paths: dash.paths,
+    };
+    state.config = dash.config;
+    state.games = dash.games || [];
+    state.fixes = dash.fixes || [];
+    state.prefixes = dash.prefixes || [];
+    state.shaders = dash.caches || [];
+    state.telemetry = dash.telemetry || null;
     $("modeBadge").textContent = "LIVE API";
     $("modeBadge").classList.remove("demo");
   } catch {
     state.demoMode = true;
     const key = state.selectedProfile === "live" ? "hackintosh-amd" : state.selectedProfile;
-    state.status = { version: "2.2.0", profile: DEMO_PROFILES[key] || DEMO_PROFILES["apple-silicon"], runtimes: DEMO_RUNTIMES, config: state.config };
+    const prof = DEMO_PROFILES[key] || DEMO_PROFILES["apple-silicon"];
+    state.status = { version: "2.7.0", profile: prof, runtimes: DEMO_RUNTIMES, config: state.config };
     state.shaders = [{ scope: "total", file_count: 14, size_mb: 84.3 }];
+    state.telemetry = {
+      compiler_threads: Math.max(2, Math.floor((prof.cpu_cores || 8) / 2)),
+      vram_mb: (prof.primary_gpu && prof.primary_gpu.vram_mb) || 8192,
+      shader_cache_mb: 84.3,
+      shader_cache_files: 14,
+      prefix_count: state.prefixes.length || 1,
+      optimizations: [
+        "Hardware-tuned compiler threads",
+        "Unified/GPU VRAM auto-sizing",
+        "Wine staging RT priority + MALLOC_NANO_ZONE",
+        "Zero-logging runtime (WINEDEBUG=-all, MVK_LOG=0)",
+        "OS page-cache shader pre-warming",
+        "caffeinate + taskpolicy -B (macOS)",
+      ],
+    };
     if (!state.games.length) {
       state.games = [
         { id: "witcher3-demo", title: "The Witcher 3: Wild Hunt", exe_path: "C:\\Games\\Witcher3\\witcher3.exe", prefix: "default", backend: "dxmt", rating: "platinum", notes: "Demo entry" },
@@ -496,6 +559,51 @@ window.planFromLibrary = (gameId) => {
   generatePlan();
 };
 
+window.inspectGame = async (gameId) => {
+  const g = state.games.find((x) => x.id === gameId);
+  if (!g) return;
+  $("inspectorTitle").textContent = g.title;
+  if (state.demoMode) {
+    state.lastInspectorCmd = `wine64 "${g.exe_path}"`;
+    $("inspectorBody").innerHTML = `
+      <div class="hero-badges">
+        <span class="rating rating-${g.rating || "unknown"}">${g.rating || "unknown"}</span>
+        <span class="chip">${g.backend}</span>
+        <span class="chip">prefix: ${g.prefix}</span>
+      </div>
+      <div class="item-meta">${g.exe_path}</div>
+      <pre class="code-box">${state.lastInspectorCmd}</pre>`;
+    $("gameInspectorModal").hidden = false;
+    return;
+  }
+  try {
+    const data = await apiFetch("/api/launch/plan", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        target: g.id,
+        mock: state.selectedProfile !== "live" ? state.selectedProfile : null,
+      }),
+    });
+    const plan = data.plan;
+    state.lastInspectorCmd = plan.shell_command;
+    const ac = plan.anticheat || {};
+    $("inspectorBody").innerHTML = `
+      <div class="hero-badges">
+        <span class="rating rating-${g.rating || "unknown"}">${g.rating || "unknown"}</span>
+        <span class="chip chip-silicon">Backend: ${plan.backend.toUpperCase()}</span>
+        <span class="chip">Engine: ${plan.detected_engine || "Generic"}</span>
+        <span class="chip ${ac.status === "blocked" ? "chip-miss" : "chip-ok"}">Anti-Cheat: ${ac.status || "none"}</span>
+      </div>
+      <div class="item-meta">Prefix: ${plan.prefix.name} · Wine: ${plan.wine_binary}</div>
+      ${plan.winetricks_hints && plan.winetricks_hints.length ? `<div class="small muted">Winetricks: ${plan.winetricks_hints.join(", ")}</div>` : ""}
+      <pre class="code-box">${plan.shell_command}</pre>`;
+    $("gameInspectorModal").hidden = false;
+  } catch (err) {
+    toast(err.message);
+  }
+};
+
 window.deleteGame = async (gameId) => {
   if (state.demoMode) {
     state.games = state.games.filter((g) => g.id !== gameId);
@@ -505,6 +613,40 @@ window.deleteGame = async (gameId) => {
   await apiFetch(`/api/games/${encodeURIComponent(gameId)}`, { method: "DELETE" });
   toast("Игра удалена");
   loadAllData();
+};
+
+window.optimizePrefix = async (name) => {
+  if (state.demoMode) return toast(`Префикс '${name}' оптимизирован (Preview)`);
+  try {
+    const res = await apiFetch("/api/prefixes/optimize", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name,
+        mock: state.selectedProfile !== "live" ? state.selectedProfile : null,
+      }),
+    });
+    const opt = res.optimized;
+    toast(`Префикс '${opt.prefix}' оптимизирован: VRAM ${opt.vram_mb} MB, очищено ${opt.removed_files} файлов`);
+    loadAllData();
+  } catch (err) {
+    toast(err.message);
+  }
+};
+
+window.backupPrefixSaves = async (name) => {
+  if (state.demoMode) return toast(`Бэкап сохранений '${name}' создан (Preview)`);
+  try {
+    const res = await apiFetch("/api/saves/backup", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ prefix: name }),
+    });
+    const b = res.backup;
+    toast(`Бэкап сохранён: ${b.file_count || 0} файлов`);
+  } catch (err) {
+    toast(err.message);
+  }
 };
 
 window.deletePrefix = async (name) => {
@@ -517,6 +659,121 @@ window.deletePrefix = async (name) => {
   toast(`Префикс '${name}' удалён`);
   loadAllData();
 };
+
+async function runFullOptimization() {
+  if (state.demoMode) {
+    $("benchResultBox").textContent = "Preview mode: Prefix registry optimized + Shader cache pre-warmed in 12.4 ms.";
+    return toast("Полная оптимизация завершена (Preview)");
+  }
+  try {
+    const [optRes, warmRes] = await Promise.all([
+      apiFetch("/api/prefixes/optimize", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ mock: state.selectedProfile !== "live" ? state.selectedProfile : null }),
+      }),
+      apiFetch("/api/shaders/prewarm", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({}),
+      }),
+    ]);
+    const o = optRes.optimized;
+    const w = warmRes.prewarm;
+    $("benchResultBox").textContent =
+      `[OK] Префикс '${o.prefix}': VRAM=${o.vram_mb} MB, удалено temp-файлов: ${o.removed_files} (${o.freed_mb} MB)\n` +
+      `[OK] Шейдерный кэш прогрет: ${w.files_warmed} файлов (${w.size_mb} MB) за ${w.duration_ms} ms`;
+    toast("⚡ Оптимизация и прогрев завершены!");
+    loadAllData();
+  } catch (err) {
+    toast(err.message);
+  }
+}
+
+async function runBenchmark() {
+  if (state.demoMode) {
+    $("benchResultBox").textContent = "Preview benchmark: 260+ recipes loaded in 1.2 ms · 100 O(1) lookups in 0.4 ms";
+    return toast("Бенчмарк завершён (Preview)");
+  }
+  try {
+    const res = await apiFetch("/api/perf/benchmark", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({}),
+    });
+    const b = res.benchmark;
+    $("benchResultBox").textContent =
+      `Загружено профилей игр: ${b.recipes_loaded} (${b.load_ms} ms)\n` +
+      `Выполнено поисков (O(1) индекс): ${b.lookups} (совпадений: ${b.lookup_hits})\n` +
+      `Суммарное время: ${b.lookup_total_ms} ms (${b.avg_lookup_us} µs / запрос)`;
+    toast(`Бенчмарк: ${b.avg_lookup_us} µs/запрос`);
+  } catch (err) {
+    toast(err.message);
+  }
+}
+
+async function prewarmShaders() {
+  if (state.demoMode) return toast("Шейдерный кэш прогрет в RAM (Preview)");
+  try {
+    const res = await apiFetch("/api/shaders/prewarm", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({}),
+    });
+    const w = res.prewarm;
+    if ($("benchResultBox")) {
+      $("benchResultBox").textContent = `Прогрето файлов: ${w.files_warmed} (${w.size_mb} MB) за ${w.duration_ms} ms`;
+    }
+    toast(`Прогрето ${w.files_warmed} файлов (${w.duration_ms} ms)`);
+  } catch (err) {
+    toast(err.message);
+  }
+}
+
+// Command Palette (Ctrl+K / Cmd+K)
+function openCmdPalette() {
+  $("cmdPaletteModal").hidden = false;
+  $("cmdPaletteInput").value = "";
+  renderCmdResults("");
+  setTimeout(() => $("cmdPaletteInput").focus(), 20);
+}
+function closeCmdPalette() {
+  $("cmdPaletteModal").hidden = true;
+}
+function renderCmdResults(query) {
+  const q = (query || "").trim().toLowerCase();
+  const actions = [
+    { title: "⚡ Полная оптимизация (Префикс + Шейдеры)", sub: "Action · Performance", run: () => { switchTab("performance"); runFullOptimization(); } },
+    { title: "⏱ Запустить бенчмарк MAC-TONIUM", sub: "Action · Performance", run: () => { switchTab("performance"); runBenchmark(); } },
+    { title: "+ Добавить Windows-игру", sub: "Action · Library", run: () => { $("addGameModal").hidden = false; } },
+    { title: "🔍 Открыть базу совместимости игр", sub: "Tab · Fixes DB", run: () => switchTab("fixes") },
+    { title: "🧪 Открыть диагностику логов", sub: "Tab · Diagnostics", run: () => switchTab("diagnostics") },
+    ...state.games.map((g) => ({
+      title: `🎮 ${g.title}`,
+      sub: `Library · ${g.backend} · ${g.prefix}`,
+      run: () => window.planFromLibrary(g.id),
+    })),
+    ...state.fixes.slice(0, 40).map((f) => ({
+      title: `📘 ${f.title}`,
+      sub: `Game DB · ${f.rating.toUpperCase()} · ${f.recommended_backend.toUpperCase()}`,
+      run: () => { switchTab("fixes"); $("fixesSearch").value = f.title; renderFixes(); },
+    })),
+  ];
+
+  const matched = actions.filter((a) => !q || a.title.toLowerCase().includes(q) || a.sub.toLowerCase().includes(q)).slice(0, 14);
+  const box = $("cmdPaletteResults");
+  box.innerHTML = "";
+  matched.forEach((item) => {
+    const row = document.createElement("div");
+    row.className = "cmd-item";
+    row.innerHTML = `<div><div class="cmd-item-title">${item.title}</div><div class="cmd-item-sub">${item.sub}</div></div>`;
+    row.addEventListener("click", () => {
+      closeCmdPalette();
+      item.run();
+    });
+    box.appendChild(row);
+  });
+}
 
 // Event wiring
 document.querySelectorAll(".nav-item").forEach((btn) => btn.addEventListener("click", () => switchTab(btn.dataset.tab)));
@@ -537,7 +794,36 @@ document.querySelectorAll("#ratingFilters .pill").forEach((pill) => {
   });
 });
 
-// Modal
+// Performance & Command Palette wiring
+$("quickOptimizeBtn").addEventListener("click", runFullOptimization);
+$("optimizeAllBtn").addEventListener("click", runFullOptimization);
+$("runBenchBtn").addEventListener("click", runBenchmark);
+$("prewarmPerfBtn").addEventListener("click", prewarmShaders);
+$("prewarmShadersBtn").addEventListener("click", prewarmShaders);
+
+$("cmdPaletteBtn").addEventListener("click", openCmdPalette);
+$("cmdPaletteInput").addEventListener("input", (e) => renderCmdResults(e.target.value));
+$("cmdPaletteModal").addEventListener("click", (e) => { if (e.target === $("cmdPaletteModal")) closeCmdPalette(); });
+document.addEventListener("keydown", (e) => {
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+    e.preventDefault();
+    if ($("cmdPaletteModal").hidden) openCmdPalette();
+    else closeCmdPalette();
+  } else if (e.key === "Escape") {
+    closeCmdPalette();
+    $("addGameModal").hidden = true;
+    $("gameInspectorModal").hidden = true;
+  }
+});
+
+// Inspector modal
+$("closeInspectorBtn").addEventListener("click", () => { $("gameInspectorModal").hidden = true; });
+$("closeInspectorFooterBtn").addEventListener("click", () => { $("gameInspectorModal").hidden = true; });
+$("copyInspectorCmdBtn").addEventListener("click", async () => {
+  try { await navigator.clipboard.writeText(state.lastInspectorCmd || ""); toast("Команда скопирована!"); } catch { toast("Скопируйте вручную"); }
+});
+
+// Add Game Modal
 const openModal = () => { $("addGameModal").hidden = false; };
 const closeModal = () => { $("addGameModal").hidden = true; };
 $("quickAddBtn").addEventListener("click", openModal);
@@ -623,7 +909,7 @@ $("saveSettingsBtn").addEventListener("click", async () => {
   toast("Настройки сохранены!");
 });
 
-// Diagnostics v2.0 handlers
+// Diagnostics handlers
 const DEMO_ISSUE_RULES = [
   { code: "MISSING_VCRUN", severity: "critical", re: /(vcruntime140|msvcp140).*not found/i, title: "Отсутствует Visual C++ Redistributable (vcrun2022)", fix: "Выполните: winetricks vcrun2022" },
   { code: "XAUDIO_FAILURE", severity: "warning", re: /(xaudio2_7|coreaudio.*underrun)/i, title: "Проблема со звуком XAudio2 / CoreAudio", fix: "Установите WINEDLLOVERRIDES=xaudio2_7=n,b и winetricks xact." },
@@ -703,7 +989,7 @@ $("exportReportBtn").addEventListener("click", async () => {
   let md = "";
   if (state.demoMode) {
     const p = state.status.profile;
-    md = `# MAC-TONIUM Diagnostic Report v2.2.0\n\n- OS: ${p.os_name} ${p.os_version} (${p.arch})\n- CPU: ${p.cpu_brand}\n- Hackintosh: ${p.is_hackintosh}\n- Backend: ${p.recommended_backend.toUpperCase()}\n`;
+    md = `# MAC-TONIUM Diagnostic Report v2.7.0\n\n- OS: ${p.os_name} ${p.os_version} (${p.arch})\n- CPU: ${p.cpu_brand}\n- Hackintosh: ${p.is_hackintosh}\n- Backend: ${p.recommended_backend.toUpperCase()}\n`;
   } else {
     const res = await apiFetch("/api/report", {
       method: "POST",

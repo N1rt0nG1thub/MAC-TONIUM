@@ -8,7 +8,7 @@
 
 <p>
   <a href="https://github.com/N1rt0nG1thub/MAC-TONIUM/actions/workflows/ci.yml"><img src="https://github.com/N1rt0nG1thub/MAC-TONIUM/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
-  <a href="https://github.com/N1rt0nG1thub/MAC-TONIUM/releases/tag/v2.6.0"><img src="assets/badge-release.svg" alt="Release v2.6.0" /></a>
+  <a href="https://github.com/N1rt0nG1thub/MAC-TONIUM/releases/tag/v2.7.0"><img src="assets/badge-release.svg" alt="Release v2.7.0" /></a>
   <a href="https://github.com/N1rt0nG1thub/MAC-TONIUM"><img src="https://img.shields.io/badge/macOS-13%2B%20%7C%20Apple%20Silicon%20%26%20Intel-111827?logo=apple&logoColor=white" alt="macOS 13+" /></a>
   <a href="#особенности-для-hackintosh"><img src="https://img.shields.io/badge/Hackintosh-OpenCore%20Ready-f59e0b" alt="Hackintosh OpenCore Ready" /></a>
   <a href="https://www.python.org/"><img src="https://img.shields.io/badge/Python-3.9%2B%20stdlib-3b2500?logo=python&logoColor=white" alt="Python 3.9+ stdlib" /></a>
@@ -51,7 +51,11 @@
 Вам не нужно разбираться, что такое DXMT, DXVK или D3DMetal — **MAC-TONIUM** делает это сам:
 
 - **Умный анализатор `.exe`:** читает заголовки и импорты любого неизвестного `.exe`, определяет 32/64-bit, движок (Unity, Unreal, Source) и нужный DirectX (`d3d9` → **DXVK**, `d3d11` → **DXMT**, `d3d12` → **D3DMetal**), а также сам добавляет `vcrun2019` и `d3dcompiler_47`.
-- **Автофиксы и FPS Boost (v2.6.0):** отключает отладочный оверхед Wine (`WINEDEBUG=-all`) и валидацию Metal (`MTL_SHADER_VALIDATION=0`), включает `DXVK_GPLASYNCCACHE=1`, `WINE_LARGE_ADDRESS_AWARE=1`, WASD на русской раскладке, `DisableFullscreenOptimizations`, фикс чёрного экрана в видеороликах (`mfplat`/`quartz`), MetalFX/FSR, CoreAudio и вибрацию геймпадов.
+- **Автофиксы и Real Performance Engine (v2.7.0):**
+  - Динамический расчёт потоков компиляции шейдеров (`DXVK_NUM_COMPILER_THREADS` / `DXMT_NUM_COMPILER_THREADS`) и авто-размер VRAM (`MACTONIUM_VRAM_MB` + `VideoMemorySize` в реестре Wine).
+  - Реальное ускорение запуска: `WINEDEBUG=-all`, `MVK_CONFIG_LOG_LEVEL=0`, `MTL_SHADER_VALIDATION=0`, `MALLOC_NANO_ZONE=1`, `STAGING_RT_PRIORITY_SERVER=90`, `taskpolicy -B` + `caffeinate -dimsu`.
+  - Прогрев шейдерного кэша в OS page cache (`prewarm_shader_cache`), оптимизатор префиксов (`mac-tonium perf --optimize --prewarm --bench`), O(1) индексация базы игр и gzip/ETag + `/api/dashboard` в GUI.
+  - Новый современный Web-интерфейс с **Command Palette (`⌘K` / `Ctrl+K`)**, вкладкой **Производительность**, инспектором игр и быстрым бэкапом сохранений.
 - **Нативный Steam:** `mac-tonium steam-inject` привязывает Windows-игры прямо к обычному macOS-клиенту Steam.
 
 | Бэкенд | API | Apple Silicon (M1–M4) | AMD Hackintosh | Intel Mac / iGPU |

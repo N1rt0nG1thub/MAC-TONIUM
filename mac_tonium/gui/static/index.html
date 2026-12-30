@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>MAC-TONIUM — Proton для macOS и Hackintosh</title>
+  <title>MAC-TONIUM v2.7.0 — Proton для macOS и Hackintosh</title>
   <link rel="icon" type="image/png" href="logo.png" />
   <link rel="stylesheet" href="style.css" />
 </head>
@@ -11,6 +11,7 @@
   <div class="bg-orb orb-1"></div>
   <div class="bg-orb orb-2"></div>
   <div class="bg-orb orb-3"></div>
+  <div class="bg-grid"></div>
 
   <div class="app-shell">
     <!-- Sidebar -->
@@ -23,10 +24,23 @@
         </div>
       </div>
 
+      <button class="cmd-trigger" id="cmdPaletteBtn" title="Ctrl+K / ⌘K">
+        <span class="cmd-trigger-left">
+          <span class="cmd-icon">⌘</span>
+          <span data-i18n="cmd_search">Быстрый поиск…</span>
+        </span>
+        <kbd>⌘K</kbd>
+      </button>
+
       <nav class="nav">
         <button class="nav-item active" data-tab="overview">
           <span class="nav-dot"></span>
           <span data-i18n="nav_overview">Обзор</span>
+        </button>
+        <button class="nav-item" data-tab="performance">
+          <span class="nav-dot"></span>
+          <span data-i18n="nav_performance">Производительность</span>
+          <span class="nav-badge">PRO</span>
         </button>
         <button class="nav-item" data-tab="library">
           <span class="nav-dot"></span>
@@ -81,7 +95,8 @@
           <p id="pageSubtitle" class="muted">Слой совместимости Windows-игр для macOS (Apple Silicon / Intel) и Hackintosh</p>
         </div>
         <div class="topbar-actions">
-          <span class="chip chip-version" id="versionChip">v1.0.0</span>
+          <span class="chip chip-version" id="versionChip">v2.7.0</span>
+          <button class="btn btn-accent" id="quickOptimizeBtn" data-i18n="quick_optimize">⚡ Ускорить</button>
           <button class="btn btn-primary" id="quickAddBtn" data-i18n="add_game">+ Добавить игру</button>
         </div>
       </header>
@@ -105,7 +120,10 @@
 
         <div class="two-col">
           <div class="card">
-            <h3 data-i18n="notes_title">Диагностика и рекомендации</h3>
+            <div class="card-head-row">
+              <h3 data-i18n="notes_title">Диагностика и рекомендации</h3>
+              <span class="chip chip-ok" id="fpsBoostBadge">FPS Boost v2.7</span>
+            </div>
             <ul class="bullet-list" id="notesList"></ul>
           </div>
           <div class="card">
@@ -123,7 +141,8 @@
                 <option value="balanced">Balanced</option>
                 <option value="performance">Performance</option>
                 <option value="competitive">Competitive</option>
-                <option value="battery">Battery 60</option>
+                <option value="cinema">Cinema 60</option>
+                <option value="battery">Battery 40</option>
                 <option value="hackintosh-stable">Hackintosh Stable</option>
               </select>
               <button class="btn btn-accent" id="genPlanBtn" data-i18n="build_plan">План</button>
@@ -133,6 +152,38 @@
               <span class="muted small" id="quickPlanMeta"></span>
               <button class="btn btn-ghost btn-sm" id="copyPlanBtn" data-i18n="copy">Копировать</button>
             </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Performance Tab (v2.7.0) -->
+      <section class="tab-panel" id="tab-performance">
+        <div class="perf-hero card">
+          <div>
+            <div class="hero-badges">
+              <span class="chip chip-ok">REAL-TIME TUNING ENGINE</span>
+              <span class="chip chip-silicon">v2.7.0</span>
+            </div>
+            <h2 style="margin:10px 0 6px" data-i18n="perf_title">Аппаратное ускорение и оптимизация</h2>
+            <p class="muted small" data-i18n="perf_desc">Автоматический расчёт потоков компиляции шейдеров, VRAM, прогрев кэша в RAM и очистка префиксов.</p>
+          </div>
+          <div class="perf-hero-actions">
+            <button class="btn btn-primary" id="optimizeAllBtn">⚡ Полная оптимизация</button>
+            <button class="btn btn-accent" id="prewarmPerfBtn">🔥 Прогреть шейдеры</button>
+            <button class="btn btn-ghost" id="runBenchBtn">⏱ Бенчмарк</button>
+          </div>
+        </div>
+
+        <div class="stats-grid" id="perfTelemetryGrid"></div>
+
+        <div class="two-col">
+          <div class="card">
+            <h3 data-i18n="perf_active_tweaks">Активные системные оптимизации</h3>
+            <ul class="bullet-list" id="perfTweaksList"></ul>
+          </div>
+          <div class="card">
+            <h3 data-i18n="perf_bench_title">Результаты бенчмарка и прогрева</h3>
+            <pre class="code-box" id="benchResultBox">Нажмите «Бенчмарк» или «Полная оптимизация» для замера производительности…</pre>
           </div>
         </div>
       </section>
@@ -204,7 +255,7 @@
         <div class="card-grid" id="runtimesGrid"></div>
       </section>
 
-      <!-- Diagnostics & Shaders Tab (v2.0) -->
+      <!-- Diagnostics & Shaders Tab -->
       <section class="tab-panel" id="tab-diagnostics">
         <div class="two-col">
           <div class="card">
@@ -223,6 +274,7 @@
             <h3>Шейдерный кэш и автосканер игр</h3>
             <div id="shaderStatsBox" class="stat-card" style="margin-bottom:14px"></div>
             <div class="form-row" style="margin-bottom:18px">
+              <button class="btn btn-accent btn-sm" id="prewarmShadersBtn">🔥 Прогреть кэш в RAM</button>
               <button class="btn btn-danger btn-sm" id="clearShadersBtn">Очистить шейдерный кэш</button>
             </div>
             <h3>Автопоиск Steam / Heroic</h3>
@@ -293,7 +345,8 @@
                   <option value="balanced">Balanced</option>
                   <option value="performance">Performance (FSR)</option>
                   <option value="competitive">Competitive (Low Latency)</option>
-                  <option value="battery">Battery / 60 FPS</option>
+                  <option value="cinema">Cinema 60</option>
+                  <option value="battery">Battery / 40 FPS</option>
                   <option value="hackintosh-stable">Hackintosh Stable</option>
                 </select>
               </label>
@@ -370,6 +423,33 @@
       <div class="modal-actions">
         <button class="btn btn-ghost" id="cancelModalBtn" data-i18n="cancel">Отмена</button>
         <button class="btn btn-primary" id="submitGameBtn" data-i18n="add">Добавить</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Command Palette Modal (Ctrl+K / Cmd+K) -->
+  <div class="modal-backdrop" id="cmdPaletteModal" hidden>
+    <div class="modal cmd-modal card">
+      <div class="cmd-input-wrap">
+        <span class="cmd-icon">⌘</span>
+        <input type="text" id="cmdPaletteInput" placeholder="Поиск игр, базы фиксов, префиксов или действий…" autocomplete="off" />
+        <kbd>ESC</kbd>
+      </div>
+      <div class="cmd-results" id="cmdPaletteResults"></div>
+    </div>
+  </div>
+
+  <!-- Game Inspector Modal -->
+  <div class="modal-backdrop" id="gameInspectorModal" hidden>
+    <div class="modal card" style="max-width:640px">
+      <div class="modal-head">
+        <h3 id="inspectorTitle">Инспектор игры</h3>
+        <button class="icon-close" id="closeInspectorBtn">×</button>
+      </div>
+      <div id="inspectorBody" class="modal-body"></div>
+      <div class="modal-actions">
+        <button class="btn btn-ghost" id="copyInspectorCmdBtn">Копировать команду</button>
+        <button class="btn btn-primary" id="closeInspectorFooterBtn">Готово</button>
       </div>
     </div>
   </div>

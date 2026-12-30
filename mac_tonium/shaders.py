@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import shutil
 import tarfile
+import time
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any, Dict, List, Optional
@@ -177,4 +178,56 @@ def import_shader_cache(
         "archive": str(inp),
         "target": str(root),
         "imported_entries": len(members),
+    }
+
+
+def prewarm_shader_cache(
+    game_id: Optional[str] = None,
+    paths: Optional[Paths] = None,
+    max_bytes: int = 256 * 1024 * 1024,
+) -> Dict[str, Any]:
+    """Pre-read compiled shader cache files into OS page cache to reduce first-frame stutter."""
+    t0 = time.perf_counter()
+    root = get_shader_cache_root(paths)
+    safe_game = (
+        "".join(c if c.isalnum() or c in "-_." else "_" for c in game_id)[:64]
+        if game_id
+        else None
+    )
+    target = (root / safe_game) if safe_game else root
+    if not target.exists():
+        return {
+            "scope": safe_game or "total",
+            "files_warmed": 0,
+            "bytes_warmed": 0,
+            "size_mb": 0.0,
+            "duration_ms": 0.0,
+        }
+
+    files_warmed = 0
+    bytes_warmed = 0
+    chunk_size = 1024 * 1024
+    for file_path in sorted(target.rglob("*")):
+        if not file_path.is_file() or file_path.is_symlink():
+            continue
+        if bytes_warmed >= max_bytes:
+            break
+        try:
+            with file_path.open("rb") as fh:
+                while bytes_warmed < max_bytes:
+                    chunk = fh.read(chunk_size)
+                    if not chunk:
+                        break
+                    bytes_warmed += len(chunk)
+            files_warmed += 1
+        except OSError:
+            continue
+
+    duration_ms = round((time.perf_counter() - t0) * 1000.0, 2)
+    return {
+        "scope": safe_game or "total",
+        "files_warmed": files_warmed,
+        "bytes_warmed": bytes_warmed,
+        "size_mb": round(bytes_warmed / (1024 * 1024), 2),
+        "duration_ms": duration_ms,
     }

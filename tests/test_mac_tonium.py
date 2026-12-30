@@ -774,5 +774,82 @@ class V26PerformanceBoostTests(unittest.TestCase):
             self.assertEqual(plan.env.get("MACTONIUM_PREFER_PCORES"), "1")
 
 
+class V27PerformanceAndUITests(unittest.TestCase):
+    def test_hardware_tuned_fps_boost_and_benchmark(self) -> None:
+        from mac_tonium.fps_boost import (
+            compute_optimal_threads,
+            compute_vram_mb,
+            get_performance_telemetry,
+            run_performance_benchmark,
+        )
+
+        prof = mock_profile("apple-silicon")
+        self.assertGreaterEqual(compute_optimal_threads(prof), 2)
+        self.assertGreaterEqual(compute_vram_mb(prof), 4096)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            paths = get_paths(tmp).ensure()
+            plan = build_launch_env(
+                prefix_path=Path(tmp) / "pfx",
+                profile=prof,
+                config=Config(fps_boost=True),
+                runtimes={"dxvk": RuntimeComponent(id="dxvk", name="DXVK", kind="backend", installed=True, path="/opt/dxvk")},
+                requested_backend="dxvk",
+                paths=paths,
+            )
+            self.assertEqual(plan.env.get("MALLOC_NANO_ZONE"), "1")
+            self.assertEqual(plan.env.get("DXVK_NUM_COMPILER_THREADS"), str(compute_optimal_threads(prof)))
+            self.assertEqual(plan.env.get("MACTONIUM_VRAM_MB"), str(compute_vram_mb(prof)))
+
+            tel = get_performance_telemetry(prof, paths=paths)
+            self.assertEqual(tel["compiler_threads"], compute_optimal_threads(prof))
+            bench = run_performance_benchmark(paths=paths)
+            self.assertGreaterEqual(bench["recipes_loaded"], 250)
+            self.assertEqual(bench["lookup_hits"], 100)
+
+    def test_shader_prewarm_and_prefix_optimize(self) -> None:
+        from mac_tonium.prefixes import create_prefix, optimize_prefix
+        from mac_tonium.shaders import get_game_shader_cache_dir, prewarm_shader_cache
+
+        with tempfile.TemporaryDirectory() as tmp:
+            paths = get_paths(tmp).ensure()
+            pfx = create_prefix("perf-test", paths=paths)
+            tmp_file = Path(pfx.path) / "drive_c" / "windows" / "Temp" / "junk.tmp"
+            tmp_file.parent.mkdir(parents=True, exist_ok=True)
+            tmp_file.write_bytes(b"x" * 2048)
+
+            opt = optimize_prefix("perf-test", vram_mb=8192, paths=paths)
+            self.assertEqual(opt["removed_files"], 1)
+            self.assertFalse(tmp_file.exists())
+            reg_text = Path(opt["reg_file"]).read_text(encoding="utf-8")
+            self.assertIn('"VideoMemorySize"="8192"', reg_text)
+            self.assertIn('"csmt"=dword:00000001', reg_text)
+
+            gdir = get_game_shader_cache_dir("witcher3", paths)
+            (gdir / "state.dxvk-cache").write_bytes(b"cached-pipeline" * 100)
+            warm = prewarm_shader_cache(paths=paths)
+            self.assertEqual(warm["files_warmed"], 1)
+            self.assertGreater(warm["bytes_warmed"], 0)
+
+    def test_v27_dashboard_and_perf_api_endpoints(self) -> None:
+        from mac_tonium.gui.server import MacToniumAPI
+
+        with tempfile.TemporaryDirectory() as tmp:
+            api = MacToniumAPI(mock="apple-silicon", base_dir=Path(tmp))
+            code, dash = api.handle_get("/api/dashboard", {})
+            self.assertEqual(code, 200)
+            self.assertEqual(dash["version"], "2.7.0")
+            self.assertIn("telemetry", dash)
+            self.assertIn("fixes", dash)
+
+            code, bench = api.handle_post("/api/perf/benchmark", {})
+            self.assertEqual(code, 200)
+            self.assertGreaterEqual(bench["benchmark"]["recipes_loaded"], 250)
+
+            code, opt = api.handle_post("/api/prefixes/optimize", {"name": "default"})
+            self.assertEqual(code, 200)
+            self.assertEqual(opt["optimized"]["prefix"], "default")
+
+
 if __name__ == "__main__":
     unittest.main()

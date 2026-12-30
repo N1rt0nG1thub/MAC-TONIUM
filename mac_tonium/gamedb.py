@@ -101,22 +101,58 @@ def load_recipes_from_dir(directory: Path) -> List[GameFix]:
     return fixes
 
 
+_RECIPES_CACHE: Dict[str, tuple[tuple[tuple[str, int], ...], List[GameFix], Dict[str, GameFix]]] = {}
+
+
+def _dirs_fingerprint(dirs: List[Path]) -> tuple[tuple[str, int], ...]:
+    fp: List[tuple[str, int]] = []
+    for d in dirs:
+        if d.exists() and d.is_dir():
+            try:
+                st = d.stat()
+                fp.append((str(d), st.st_mtime_ns))
+                for f in sorted(d.glob("*.json")):
+                    fp.append((f.name, f.stat().st_mtime_ns))
+            except OSError:
+                fp.append((str(d), 0))
+    return tuple(fp)
+
+
+def _get_fixes_and_index(paths: Optional[Paths] = None) -> tuple[List[GameFix], Dict[str, GameFix]]:
+    resolved_paths = paths or get_paths()
+    cache_key = str(resolved_paths.recipes_dir)
+    dirs = _bundled_recipe_dirs()
+    if resolved_paths.recipes_dir.exists():
+        dirs.append(resolved_paths.recipes_dir)
+
+    fp = _dirs_fingerprint(dirs)
+    cached = _RECIPES_CACHE.get(cache_key)
+    if cached and cached[0] == fp:
+        return cached[1], cached[2]
+
+    by_id: Dict[str, GameFix] = {}
+    for bdir in dirs:
+        for fix in load_recipes_from_dir(bdir):
+            by_id[fix.id] = fix
+
+    fixes = list(by_id.values())
+    exe_index: Dict[str, GameFix] = {}
+    for fix in fixes:
+        for pat in fix.exe_patterns:
+            exe_index.setdefault(pat.lower(), fix)
+
+    _RECIPES_CACHE[cache_key] = (fp, fixes, exe_index)
+    return fixes, exe_index
+
+
 def get_all_fixes(paths: Optional[Paths] = None) -> List[GameFix]:
     """Load all recipes from user/synced `recipes/` and bundled `recipes/*.json`.
 
     User/synced recipes take precedence over bundled ones when `id` collides.
+    Uses an mtime-validated in-memory cache and O(1) exe index.
     """
-    by_id: Dict[str, GameFix] = {}
-    for bdir in _bundled_recipe_dirs():
-        for fix in load_recipes_from_dir(bdir):
-            by_id[fix.id] = fix
-
-    resolved_paths = paths or get_paths()
-    if resolved_paths.recipes_dir.exists():
-        for fix in load_recipes_from_dir(resolved_paths.recipes_dir):
-            by_id[fix.id] = fix
-
-    return list(by_id.values())
+    fixes, _ = _get_fixes_and_index(paths)
+    return list(fixes)
 
 
 # Populated from recipes/*.json on import for backwards compatibility
@@ -125,6 +161,7 @@ BUILTIN_FIXES: List[GameFix] = get_all_fixes()
 
 def reload_builtin_fixes(paths: Optional[Paths] = None) -> List[GameFix]:
     """Reload BUILTIN_FIXES from disk (e.g., after `db sync`)."""
+    _RECIPES_CACHE.clear()
     fixes = get_all_fixes(paths)
     BUILTIN_FIXES[:] = fixes
     return BUILTIN_FIXES
@@ -222,13 +259,17 @@ def match_game_fix(
     title: Optional[str] = None,
     paths: Optional[Paths] = None,
 ) -> Optional[GameFix]:
-    """Match an executable filename or title against loaded recipes."""
+    """Match an executable filename or title against loaded recipes (O(1) exact exe fast-path)."""
     target = Path(exe_path_or_name.replace("\\", "/")).name.lower()
     title_low = (title or "").strip().lower()
-    fixes = get_all_fixes(paths) if paths else BUILTIN_FIXES
+    fixes, exe_index = _get_fixes_and_index(paths)
+
+    if target in exe_index:
+        return exe_index[target]
+
     for fix in fixes:
         for pat in fix.exe_patterns:
-            if target == pat.lower() or pat.lower() in target:
+            if pat.lower() in target:
                 return fix
         if title_low and (
             fix.id == title_low

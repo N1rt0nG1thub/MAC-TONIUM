@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import gzip
+import hashlib
 import json
 import mimetypes
 import webbrowser
@@ -14,13 +16,22 @@ from urllib.parse import parse_qs, urlparse
 from .. import __app_name__, __version__
 from ..config import Config, get_paths, load_config, save_config
 from ..diagnostics import analyze_log_text, build_diagnostic_report, format_report_markdown
-from ..gamedb import BUILTIN_FIXES, add_game, load_library, remove_game, search_fixes
+from ..fps_boost import compute_vram_mb, get_performance_telemetry, run_performance_benchmark
+from ..gamedb import BUILTIN_FIXES, add_game, get_all_fixes, load_library, remove_game, search_fixes
 from ..hardware import detect_system
 from ..launcher import prepare_launch
-from ..prefixes import clone_prefix, create_prefix, delete_prefix, list_prefixes, prefix_size_mb
+from ..prefixes import (
+    clone_prefix,
+    create_prefix,
+    delete_prefix,
+    list_prefixes,
+    optimize_prefix,
+    prefix_size_mb,
+)
 from ..runtimes import RUNTIME_MANIFEST, discover_runtimes
+from ..saves import backup_saves, restore_saves
 from ..scanners import import_discovered_games, scan_folder, scan_heroic_library, scan_steam_library
-from ..shaders import clear_shader_cache, inspect_shader_caches
+from ..shaders import clear_shader_cache, inspect_shader_caches, prewarm_shader_cache
 from ..tuning import list_tuning_presets
 
 
@@ -82,6 +93,35 @@ class MacToniumAPI:
 
         if path == "/api/shaders":
             return 200, {"caches": [s.to_dict() for s in inspect_shader_caches(paths)]}
+
+        if path == "/api/perf/metrics":
+            profile = detect_system(mock=mock)
+            return 200, {"telemetry": get_performance_telemetry(profile, paths)}
+
+        if path == "/api/dashboard":
+            profile = detect_system(mock=mock)
+            runtimes = discover_runtimes(paths, config)
+            prefixes = list_prefixes(paths)
+            return 200, {
+                "app": __app_name__,
+                "version": __version__,
+                "profile": profile.to_dict(),
+                "runtimes": [
+                    r.to_dict() | {"manifest": RUNTIME_MANIFEST.get(r.id, {})}
+                    for r in runtimes.values()
+                ],
+                "config": config.to_dict(),
+                "paths": {k: str(v) for k, v in vars(paths).items()},
+                "games": [g.to_dict() for g in load_library(paths)],
+                "fixes": [f.to_dict() for f in get_all_fixes(paths)],
+                "prefixes": [
+                    p.to_dict() | {"size_mb": prefix_size_mb(p.name, paths)}
+                    for p in prefixes
+                ],
+                "presets": [p.to_dict() for p in list_tuning_presets()],
+                "caches": [s.to_dict() for s in inspect_shader_caches(paths)],
+                "telemetry": get_performance_telemetry(profile, paths),
+            }
 
         return 404, {"error": f"Unknown endpoint: {path}"}
 
@@ -179,6 +219,33 @@ class MacToniumAPI:
             report = build_diagnostic_report(profile, runtimes, config)
             return 200, {"report": report, "markdown": format_report_markdown(report)}
 
+        if path == "/api/perf/benchmark":
+            return 200, {"benchmark": run_performance_benchmark(paths)}
+
+        if path == "/api/shaders/prewarm":
+            game_id = payload.get("game_id") or None
+            return 200, {"prewarm": prewarm_shader_cache(game_id=game_id, paths=paths)}
+
+        if path == "/api/prefixes/optimize":
+            name = str(payload.get("name", "")).strip() or config.default_prefix
+            profile = detect_system(mock=mock)
+            vram_mb = int(payload.get("vram_mb") or compute_vram_mb(profile))
+            return 200, {"optimized": optimize_prefix(name=name, vram_mb=vram_mb, paths=paths)}
+
+        if path == "/api/saves/backup":
+            prefix_name = str(payload.get("prefix", "")).strip() or config.default_prefix
+            out_dir = paths.data_dir / "backups"
+            out_dir.mkdir(parents=True, exist_ok=True)
+            out_file = out_dir / f"{prefix_name}-saves.tar.gz"
+            return 200, {"backup": backup_saves(prefix_name, out_file, paths=paths)}
+
+        if path == "/api/saves/restore":
+            archive = str(payload.get("archive", "")).strip()
+            prefix_name = str(payload.get("prefix", "")).strip() or config.default_prefix
+            if not archive:
+                return 400, {"error": "archive is required"}
+            return 200, {"restore": restore_saves(archive, prefix_name, paths=paths)}
+
         return 404, {"error": f"Unknown endpoint: {path}"}
 
     def handle_delete(self, path: str) -> tuple[int, Any]:
@@ -208,14 +275,23 @@ def _make_handler(api: MacToniumAPI):
         def log_message(self, format: str, *args: object) -> None:  # noqa: A002
             return
 
+        def _accepts_gzip(self) -> bool:
+            enc = self.headers.get("Accept-Encoding", "")
+            return "gzip" in enc.lower()
+
         def _send_json(self, code: int, data: Any) -> None:
             raw = json.dumps(data, ensure_ascii=False).encode("utf-8")
+            use_gzip = len(raw) > 512 and self._accepts_gzip()
+            body = gzip.compress(raw, compresslevel=5) if use_gzip else raw
             self.send_response(code)
             self.send_header("Content-Type", "application/json; charset=utf-8")
-            self.send_header("Content-Length", str(len(raw)))
+            if use_gzip:
+                self.send_header("Content-Encoding", "gzip")
+                self.send_header("Vary", "Accept-Encoding")
+            self.send_header("Content-Length", str(len(body)))
             self.send_header("Cache-Control", "no-store")
             self.end_headers()
-            self.wfile.write(raw)
+            self.wfile.write(body)
 
         def _read_json_body(self) -> Dict[str, Any]:
             length = int(self.headers.get("Content-Length", "0") or "0")
@@ -243,11 +319,24 @@ def _make_handler(api: MacToniumAPI):
             if target.suffix == ".svg":
                 ctype = "image/svg+xml"
             raw = target.read_bytes()
+            etag = f'"{hashlib.sha1(raw).hexdigest()[:16]}"'
+            if self.headers.get("If-None-Match") == etag:
+                self.send_response(HTTPStatus.NOT_MODIFIED)
+                self.end_headers()
+                return
+
+            use_gzip = len(raw) > 512 and target.suffix in (".html", ".css", ".js", ".svg", ".json") and self._accepts_gzip()
+            body = gzip.compress(raw, compresslevel=5) if use_gzip else raw
             self.send_response(200)
             self.send_header("Content-Type", ctype or "application/octet-stream")
-            self.send_header("Content-Length", str(len(raw)))
+            self.send_header("ETag", etag)
+            self.send_header("Cache-Control", "public, max-age=300")
+            if use_gzip:
+                self.send_header("Content-Encoding", "gzip")
+                self.send_header("Vary", "Accept-Encoding")
+            self.send_header("Content-Length", str(len(body)))
             self.end_headers()
-            self.wfile.write(raw)
+            self.wfile.write(body)
 
         def do_GET(self) -> None:  # noqa: N802
             parsed = urlparse(self.path)

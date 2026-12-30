@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Dict, List, Optional
 
 from .config import Paths, get_paths
+from .engine_detect import detect_game_engine
 from .gamedb import LibraryGame, add_game, load_library, match_game_fix
 
 
@@ -23,12 +24,16 @@ DEFAULT_HEROIC_CONFIGS = (
     Path.home() / "Library" / "Application Support" / "heroic" / "installed.json",
 )
 
+DEFAULT_EPIC_MANIFEST_DIRS = (
+    Path.home() / "Library" / "Application Support" / "Epic" / "EpicGamesLauncher" / "Data" / "Manifests",
+)
+
 
 @dataclass
 class DiscoveredGame:
-    """A game detected from Steam, Heroic, or a local directory scan."""
+    """A game detected from Steam, Heroic, Epic, Rockstar, or a local directory scan."""
 
-    source: str  # "steam" | "heroic" | "folder"
+    source: str  # "steam" | "heroic" | "epic" | "rockstar" | "folder"
     title: str
     install_dir: str
     exe_path: Optional[str] = None
@@ -36,6 +41,7 @@ class DiscoveredGame:
     matched_fix_id: Optional[str] = None
     rating: str = "unknown"
     recommended_backend: str = "auto"
+    engine: Optional[str] = None
 
     def to_dict(self) -> Dict[str, object]:
         return asdict(self)
@@ -120,6 +126,7 @@ def scan_steam_library(steam_root: Optional[Path] = None) -> List[DiscoveredGame
                 install_path = steamapps / "common" / install_name
                 exe = _find_best_exe(install_path)
                 fix = match_game_fix(exe.name if exe else title, title=title)
+                eng = detect_game_engine(exe if exe else install_path)
                 discovered.append(
                     DiscoveredGame(
                         source="steam",
@@ -129,7 +136,8 @@ def scan_steam_library(steam_root: Optional[Path] = None) -> List[DiscoveredGame
                         app_id=app_id,
                         matched_fix_id=fix.id if fix else None,
                         rating=fix.rating if fix else "unknown",
-                        recommended_backend=fix.recommended_backend if fix else "auto",
+                        recommended_backend=fix.recommended_backend if fix else eng.recommended_backend,
+                        engine=eng.engine,
                     )
                 )
     return discovered
@@ -159,6 +167,7 @@ def scan_heroic_library(installed_json: Optional[Path] = None) -> List[Discovere
             install_path = Path(install_path_str)
             exe = _find_best_exe(install_path)
             fix = match_game_fix(exe.name if exe else title, title=title)
+            eng = detect_game_engine(exe if exe else install_path)
             results.append(
                 DiscoveredGame(
                     source="heroic",
@@ -168,7 +177,121 @@ def scan_heroic_library(installed_json: Optional[Path] = None) -> List[Discovere
                     app_id=str(item.get("app_name") or ""),
                     matched_fix_id=fix.id if fix else None,
                     rating=fix.rating if fix else "unknown",
-                    recommended_backend=fix.recommended_backend if fix else "auto",
+                    recommended_backend=fix.recommended_backend if fix else eng.recommended_backend,
+                    engine=eng.engine,
+                )
+            )
+    return results
+
+
+def _collect_prefix_subdirs(paths: Optional[Paths], rel_parts: tuple[str, ...]) -> List[Path]:
+    p = paths or get_paths()
+    dirs: List[Path] = []
+    if p.prefixes_dir.exists():
+        for pfx in sorted(p.prefixes_dir.iterdir()):
+            if pfx.is_dir():
+                cand = pfx.joinpath(*rel_parts)
+                if cand.exists():
+                    dirs.append(cand)
+    return dirs
+
+
+def scan_epic_library(
+    manifests_dir: Optional[Path] = None,
+    paths: Optional[Paths] = None,
+) -> List[DiscoveredGame]:
+    """Scan Epic Games Launcher `*.item` JSON manifests (native and Wine prefixes)."""
+    if manifests_dir is not None:
+        dirs = [manifests_dir]
+    else:
+        dirs = list(DEFAULT_EPIC_MANIFEST_DIRS)
+        dirs.extend(
+            _collect_prefix_subdirs(
+                paths,
+                ("drive_c", "ProgramData", "Epic", "EpicGamesLauncher", "Data", "Manifests"),
+            )
+        )
+
+    results: List[DiscoveredGame] = []
+    seen: set[str] = set()
+    for d in dirs:
+        if not d or not d.exists():
+            continue
+        for item_file in sorted(d.glob("*.item")):
+            try:
+                data = json.loads(item_file.read_text(encoding="utf-8", errors="ignore"))
+            except (OSError, json.JSONDecodeError):
+                continue
+            if not isinstance(data, dict):
+                continue
+            title = str(data.get("DisplayName") or data.get("AppName") or "").strip()
+            install_loc = str(data.get("InstallLocation") or "").strip()
+            app_name = str(data.get("AppName") or "").strip()
+            launch_exe = str(data.get("LaunchExecutable") or "").strip()
+            if not title or not install_loc or (app_name and app_name in seen):
+                continue
+            if app_name:
+                seen.add(app_name)
+            install_path = Path(install_loc)
+            exe = (install_path / launch_exe) if launch_exe and (install_path / launch_exe).exists() else _find_best_exe(install_path)
+            fix = match_game_fix(exe.name if exe else title, title=title)
+            eng = detect_game_engine(exe if exe else install_path)
+            results.append(
+                DiscoveredGame(
+                    source="epic",
+                    title=title,
+                    install_dir=install_loc,
+                    exe_path=str(exe) if exe else None,
+                    app_id=app_name or None,
+                    matched_fix_id=fix.id if fix else None,
+                    rating=fix.rating if fix else "unknown",
+                    recommended_backend=fix.recommended_backend if fix else eng.recommended_backend,
+                    engine=eng.engine,
+                )
+            )
+    return results
+
+
+def scan_rockstar_library(
+    rockstar_dir: Optional[Path] = None,
+    paths: Optional[Paths] = None,
+) -> List[DiscoveredGame]:
+    """Scan Rockstar Games Launcher (GTA Launcher) game directories."""
+    if rockstar_dir is not None:
+        roots = [rockstar_dir]
+    else:
+        roots = []
+        roots.extend(_collect_prefix_subdirs(paths, ("drive_c", "Program Files", "Rockstar Games")))
+        roots.extend(_collect_prefix_subdirs(paths, ("drive_c", "Program Files (x86)", "Rockstar Games")))
+
+    skip_dirs = {"launcher", "social club", "redistributables", "crashpad"}
+    results: List[DiscoveredGame] = []
+    seen: set[str] = set()
+    for root in roots:
+        if not root or not root.exists() or not root.is_dir():
+            continue
+        for game_dir in sorted(root.iterdir()):
+            if not game_dir.is_dir() or game_dir.name.lower() in skip_dirs:
+                continue
+            exe = _find_best_exe(game_dir)
+            if not exe:
+                continue
+            key = str(exe).lower()
+            if key in seen:
+                continue
+            seen.add(key)
+            fix = match_game_fix(exe.name, title=game_dir.name)
+            eng = detect_game_engine(exe)
+            results.append(
+                DiscoveredGame(
+                    source="rockstar",
+                    title=fix.title if fix else game_dir.name,
+                    install_dir=str(game_dir),
+                    exe_path=str(exe),
+                    matched_fix_id=fix.id if fix else None,
+                    rating=fix.rating if fix else "unknown",
+                    recommended_backend=fix.recommended_backend if fix else eng.recommended_backend,
+                    engine=eng.engine,
                 )
             )
     return results

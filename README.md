@@ -90,6 +90,7 @@ mac-tonium /path/to/game.exe                # Быстрый запуск люб
 mac-tonium install /path/to/setup.exe       # Умный запуск репаков / Inno Setup / GOG
 mac-tonium doctor                           # Глубокая диагностика системы
 mac-tonium check-game cs2                   # Проверка античита и требований
+mac-tonium perf --optimize --prewarm --bench # Телеметрия, оптимизация префикса и бенчмарк
 
 # Рантаймы и база игр
 mac-tonium runtime update                   # Обновить DXMT, DXVK, MoltenVK, Wine

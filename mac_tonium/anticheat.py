@@ -86,6 +86,42 @@ KNOWN_ANTICHEAT_PROFILES: Dict[str, Dict[str, object]] = {
             "Для игры на macOS используйте облачный гейминг (например, GeForce NOW) либо Windows.",
         ],
     },
+    "gta-v-enhanced": {
+        "name": "BattlEye",
+        "status": "partial",
+        "offline_supported": True,
+        "summary": "BattlEye ограничивает GTA Online в GTA V Enhanced под Wine/macOS.",
+        "recommendations": [
+            "Сюжетный режим работает с D3DMetal (Apple Silicon) или DXVK (Hackintosh).",
+        ],
+    },
+    "fall-guys": {
+        "name": "EasyAntiCheat",
+        "status": "blocked",
+        "offline_supported": False,
+        "summary": "EasyAntiCheat блокирует онлайн-матчи Fall Guys под Wine/macOS.",
+        "recommendations": [
+            "Используйте облачный гейминг (GeForce NOW) или Windows.",
+        ],
+    },
+    "dead-by-daylight": {
+        "name": "EasyAntiCheat",
+        "status": "blocked",
+        "offline_supported": False,
+        "summary": "EasyAntiCheat блокирует онлайн-матчи Dead by Daylight под Wine/macOS.",
+        "recommendations": [
+            "Используйте облачный гейминг (GeForce NOW) или Windows.",
+        ],
+    },
+    "genshin-impact": {
+        "name": "HoYoProtect (kernel AC)",
+        "status": "blocked",
+        "offline_supported": False,
+        "summary": "Ядерный античит HoYoProtect ограничивает запуск Windows-клиента Genshin Impact под Wine.",
+        "recommendations": [
+            "На Apple Silicon/macOS используйте официальную iOS/облачную версию или GeForce NOW.",
+        ],
+    },
 }
 
 

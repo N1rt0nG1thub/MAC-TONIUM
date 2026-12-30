@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="218" height="20" role="img" aria-label="Counter-Strike 2: Native + VAC">
-  <title>Counter-Strike 2: Native + VAC</title>
+<svg xmlns="http://www.w3.org/2000/svg" width="236" height="20" role="img" aria-label="Counter-Strike 2: Wine + DXMT">
+  <title>Counter-Strike 2: Wine + DXMT</title>
   <linearGradient id="s" x2="0" y2="100%">
     <stop offset="0" stop-color="#fff" stop-opacity=".15"/>
     <stop offset="1" stop-opacity=".18"/>
@@ -9,17 +9,17 @@
     <stop offset="1" stop-color="#eab308"/>
   </linearGradient>
   <clipPath id="r">
-    <rect width="218" height="20" rx="3" fill="#fff"/>
+    <rect width="236" height="20" rx="3" fill="#fff"/>
   </clipPath>
   <g clip-path="url(#r)">
     <rect width="126" height="20" fill="#1e293b"/>
-    <rect x="126" width="92" height="20" fill="url(#cs2g)"/>
-    <rect width="218" height="20" fill="url(#s)"/>
+    <rect x="126" width="110" height="20" fill="url(#cs2g)"/>
+    <rect width="236" height="20" fill="url(#s)"/>
   </g>
   <g fill="#fff" text-anchor="middle" font-family="Verdana,Geneva,DejaVu Sans,sans-serif" text-rendering="geometricPrecision" font-size="110">
     <text x="640" y="150" fill="#010101" fill-opacity=".35" transform="scale(.1)">Counter-Strike 2</text>
     <text x="640" y="140" transform="scale(.1)">Counter-Strike 2</text>
-    <text x="1715" y="150" fill="#010101" fill-opacity=".35" transform="scale(.1)" font-weight="bold">Native + VAC</text>
-    <text x="1715" y="140" transform="scale(.1)" font-weight="bold">Native + VAC</text>
+    <text x="1805" y="150" fill="#010101" fill-opacity=".35" transform="scale(.1)" font-weight="bold">Wine + DXMT</text>
+    <text x="1805" y="140" transform="scale(.1)" font-weight="bold">Wine + DXMT</text>
   </g>
 </svg>

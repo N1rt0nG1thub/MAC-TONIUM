@@ -102,7 +102,8 @@ class MacToniumAPI:
 
         if path == "/api/cs2/status":
             cs2_path = (query.get("path") or [None])[0]
-            return 200, {"cs2": check_cs2_readiness(cs2_path=cs2_path, paths=paths, mock=mock)}
+            use_vulkan = (query.get("vulkan") or ["0"])[0] in ("1", "true", "yes")
+            return 200, {"cs2": check_cs2_readiness(cs2_path=cs2_path, use_vulkan=use_vulkan, paths=paths, mock=mock)}
 
         if path == "/api/fortnite/status":
             fn_path = (query.get("path") or [None])[0]
@@ -237,6 +238,8 @@ class MacToniumAPI:
                 cs2_path=payload.get("path") or None,
                 offline=bool(payload.get("offline", False)),
                 mode=str(payload.get("mode", "steam")),
+                use_vulkan=bool(payload.get("use_vulkan", False)),
+                write_cfg=bool(payload.get("write_cfg", True)),
                 install_deps=bool(payload.get("install_deps", False)),
                 dry_run_deps=bool(payload.get("dry_run_deps", True)),
                 paths=paths,

@@ -239,7 +239,7 @@ function renderOverview() {
   const s = state.status;
   if (!s) return;
   const p = s.profile;
-  $("versionChip").textContent = `v${s.version || "3.1.0"}`;
+  $("versionChip").textContent = `v${s.version || "3.2.0"}`;
   $("heroCpu").textContent = `${p.cpu_brand || "CPU"} · ${p.memory_gb || "?"} GB RAM`;
   const gpu = p.primary_gpu;
   $("heroGpu").textContent = gpu
@@ -485,7 +485,7 @@ async function loadAllData() {
     state.demoMode = true;
     const key = state.selectedProfile === "live" ? "hackintosh-amd" : state.selectedProfile;
     const prof = DEMO_PROFILES[key] || DEMO_PROFILES["apple-silicon"];
-    state.status = { version: "3.1.0", profile: prof, runtimes: DEMO_RUNTIMES, config: state.config };
+    state.status = { version: "3.2.0", profile: prof, runtimes: DEMO_RUNTIMES, config: state.config };
     state.shaders = [{ scope: "total", file_count: 14, size_mb: 84.3 }];
     state.telemetry = {
       compiler_threads: Math.max(2, Math.floor((prof.cpu_cores || 8) / 2)),
@@ -748,8 +748,8 @@ async function prepareCs2() {
     $("quickExeInput").value = plan.target;
     $("quickPresetSelect").value = "competitive";
     $("quickPlanBox").textContent = plan.shell_command;
-    const vacBadge = res.steam_in_prefix_launch ? "VAC All-Servers (Steam-in-Prefix)" : "Direct Mode";
-    $("quickPlanMeta").textContent = `CS2 ${vacBadge} · ${plan.backend.toUpperCase()} · Prefix: ${plan.prefix.name}`;
+    const vacBadge = res.steam_in_prefix_launch ? "Steam-in-Prefix" : "Direct Mode";
+    $("quickPlanMeta").textContent = `CS2 ${vacBadge} · ${plan.backend.toUpperCase()} (${res.readiness.rhi_flag}) · Prefix: ${plan.prefix.name}`;
     switchTab("overview");
     toast("🎯 CS2 готов к запуску! Префикс, Steam LaunchOptions, конфиг и шейдеры настроены.");
     loadAllData();

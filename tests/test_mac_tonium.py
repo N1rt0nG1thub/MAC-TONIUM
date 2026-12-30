@@ -416,7 +416,7 @@ class V2TechnologyTests(unittest.TestCase):
         data = json.loads(buf.getvalue())
         self.assertEqual(data["matched_fix"], "cs2")
         self.assertEqual(data["recommended_backend"], "dxmt")
-        self.assertEqual(data["anticheat"]["status"], "supported")
+        self.assertEqual(data["anticheat"]["status"], "partial")
 
 
 class V24NewFeaturesTests(unittest.TestCase):
@@ -880,7 +880,7 @@ class V28CS2NativeTests(unittest.TestCase):
 
             plan = res["plan"]
             self.assertEqual(plan["backend"], "dxmt")
-            self.assertEqual(plan["env"].get("MACTONIUM_CS2_NATIVE"), "1")
+            self.assertEqual(plan["env"].get("MACTONIUM_CS2_PROFILE"), "1")
             self.assertEqual(plan["env"].get("SDL_VIDEO_MINIMIZE_ON_FOCUS_LOSS"), "0")
             self.assertIn("-dx11", plan["command"])
             self.assertIn("-insecure", plan["command"])
@@ -1036,6 +1036,59 @@ class V31EACRuntimeAndCloudTests(unittest.TestCase):
                 self.assertEqual(res["provider"], "gfn")
                 self.assertEqual(res["window_backend"], "browser")
                 mock_open.assert_called_once()
+
+
+class V32CS2HardeningTests(unittest.TestCase):
+    def test_vdf_nested_braces_backup_and_vulkan_no_cfg(self) -> None:
+        from mac_tonium.cs2 import CS2_PREFIX_NAME, inject_cs2_steam_launch_options, prepare_cs2_launch
+        from mac_tonium.prefixes import create_prefix
+
+        with tempfile.TemporaryDirectory() as tmp:
+            paths = get_paths(tmp).ensure()
+            pfx = create_prefix(CS2_PREFIX_NAME, paths=paths)
+            steam_dir = Path(pfx.path) / "drive_c" / "Program Files (x86)" / "Steam"
+            vdf = steam_dir / "userdata" / "999" / "config" / "localconfig.vdf"
+            vdf.parent.mkdir(parents=True, exist_ok=True)
+            vdf.write_text(
+                '"UserLocalConfigStore"\n'
+                '{\n'
+                '\t"Software"\n'
+                '\t{\n'
+                '\t\t"Valve"\n'
+                '\t\t{\n'
+                '\t\t\t"Steam"\n'
+                '\t\t\t{\n'
+                '\t\t\t\t"apps"\n'
+                '\t\t\t\t{\n'
+                '\t\t\t\t\t"730"\n'
+                '\t\t\t\t\t{\n'
+                '\t\t\t\t\t\t"cloud"\n'
+                '\t\t\t\t\t\t{\n'
+                '\t\t\t\t\t\t\t"last_sync_state"\t\t"synchronized"\n'
+                '\t\t\t\t\t\t}\n'
+                '\t\t\t\t\t\t"LaunchOptions"\t\t"-oldflag"\n'
+                '\t\t\t\t\t}\n'
+                '\t\t\t\t}\n'
+                '\t\t\t}\n'
+                '\t\t}\n'
+                '\t}\n'
+                '}\n',
+                encoding="utf-8",
+            )
+
+            updated = inject_cs2_steam_launch_options(Path(pfx.path), "-dx11 -novid")
+            self.assertEqual(len(updated), 1)
+            self.assertTrue(vdf.with_suffix(".vdf.bak").exists())
+            new_vdf = vdf.read_text(encoding="utf-8")
+            self.assertIn('"-dx11 -novid"', new_vdf)
+            self.assertNotIn("-oldflag", new_vdf)
+            self.assertIn('"last_sync_state"', new_vdf)
+
+            res = prepare_cs2_launch(use_vulkan=True, write_cfg=False, paths=paths, mock="apple-silicon")
+            self.assertEqual(res["plan"]["backend"], "dxvk")
+            self.assertIn("-vulkan", res["plan"]["command"])
+            self.assertNotIn("+exec", res["plan"]["command"])
+            self.assertIsNone(res["cfg_file"])
 
 
 if __name__ == "__main__":

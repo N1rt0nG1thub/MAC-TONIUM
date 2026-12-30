@@ -51,12 +51,12 @@ KNOWN_ANTICHEAT_PROFILES: Dict[str, Dict[str, object]] = {
     },
     "cs2": {
         "name": "VAC (Valve Anti-Cheat)",
-        "status": "supported",
+        "status": "partial",
         "offline_supported": True,
-        "summary": "CS 2 работает на официальных VAC-серверах и серверах сообщества при запуске через Windows Steam внутри префикса `cs2` (`mac-tonium cs2 --prepare --run`).",
+        "summary": "CS2 запускается как Windows-сборка через Wine/DXMT/DXVK в режиме Steam-in-Prefix (`mac-tonium cs2 --prepare --run`). Серверы сообщества и локальные/бот-матчи работают стабильно, но на части жёстких официальных VAC-серверов возможны ошибки верификации сессии.",
         "recommendations": [
-            "Для игры на всех серверах VAC запускайте через `mac-tonium cs2 --prepare --run` (Windows Steam внутри префикса `cs2` + `-dx11` + DXMT/DXVK).",
-            "MAC-TONIUM автоматически настраивает `vcrun2022`, `d3dcompiler_47`, `corefonts`, `mac_tonium.cfg` и пресет `competitive`.",
+            "Используйте `mac-tonium cs2 --prepare --install-deps --run` (Windows Steam внутри префикса `cs2` + DXMT на Apple Silicon или DXVK на Hackintosh).",
+            "Для игры с ботами и локальных/community-серверов без VAC используйте `--offline` (`-insecure`).",
         ],
     },
     "elden-ring": {

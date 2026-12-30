@@ -652,6 +652,8 @@ def _cmd_cs2(args: argparse.Namespace) -> int:
             cs2_path=args.path,
             offline=args.offline,
             mode=args.mode,
+            use_vulkan=args.vulkan,
+            write_cfg=not args.no_cfg,
             install_deps=args.install_deps,
             dry_run_deps=args.dry_run,
             paths=paths,
@@ -684,7 +686,7 @@ def _cmd_cs2(args: argparse.Namespace) -> int:
         print(f"Команда:   {res['plan']['shell_command']}")
         return 0
 
-    status = check_cs2_readiness(cs2_path=args.path, paths=paths, mock=args.mock)
+    status = check_cs2_readiness(cs2_path=args.path, use_vulkan=args.vulkan, paths=paths, mock=args.mock)
     if args.json:
         _print_json(status)
         return 0
@@ -1164,9 +1166,11 @@ def build_parser() -> argparse.ArgumentParser:
     p_perf.set_defaults(func=_cmd_perf)
 
     # cs2
-    p_cs2 = sub.add_parser("cs2", help="Нативная поддержка, автонастройка и запуск Counter-Strike 2 (все серверы VAC)")
+    p_cs2 = sub.add_parser("cs2", help="Выделенный профиль, автонастройка и запуск Counter-Strike 2 (Wine + DXMT/DXVK)")
     p_cs2.add_argument("--path", help="Путь к cs2.exe")
-    p_cs2.add_argument("--mode", choices=("steam", "direct", "offline"), default="steam", help="steam (все VAC-серверы), direct или offline")
+    p_cs2.add_argument("--mode", choices=("steam", "direct", "offline"), default="steam", help="steam (Steam-in-Prefix), direct или offline")
+    p_cs2.add_argument("--vulkan", action="store_true", help="Использовать -vulkan + DXVK вместо -dx11 + DXMT")
+    p_cs2.add_argument("--no-cfg", action="store_true", help="Не перезаписывать mac_tonium.cfg")
     p_cs2.add_argument("--prepare", action="store_true", help="Создать/оптимизировать префикс cs2 и mac_tonium.cfg")
     p_cs2.add_argument("--install-deps", action="store_true", help="Установить vcrun2022, d3dcompiler_47, corefonts в префикс cs2")
     p_cs2.add_argument("--run", action="store_true", help="Подготовить и запустить CS2")

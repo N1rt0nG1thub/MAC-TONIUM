@@ -7,8 +7,8 @@
 **Простой способ запускать Windows-игры на macOS (Apple Silicon / Intel) и Hackintosh**
 
 <p>
-  <a href="https://github.com/N1rt0nG1thub/MAC-TONIUM/releases/tag/v3.1.0"><img src="assets/badge-release.svg" alt="Release v3.1.0" /></a>
-  <a href="#counter-strike-2-нативный-запуск-и-все-серверы-vac"><img src="assets/badge-cs2.svg" alt="Counter-Strike 2 Native + VAC" /></a>
+  <a href="https://github.com/N1rt0nG1thub/MAC-TONIUM/releases/tag/v3.2.0"><img src="assets/badge-release.svg" alt="Release v3.2.0" /></a>
+  <a href="#counter-strike-2-выделенный-профиль-запуска-в-mac-tonium"><img src="assets/badge-cs2.svg" alt="Counter-Strike 2 Wine + DXMT" /></a>
   <a href="https://github.com/N1rt0nG1thub/MAC-TONIUM"><img src="https://img.shields.io/badge/macOS-13%2B%20%7C%20Apple%20Silicon%20%26%20Intel-111827?logo=apple&logoColor=white" alt="macOS 13+" /></a>
   <a href="#особенности-для-hackintosh"><img src="https://img.shields.io/badge/Hackintosh-OpenCore%20Ready-f59e0b" alt="Hackintosh OpenCore Ready" /></a>
   <a href="https://www.python.org/"><img src="https://img.shields.io/badge/Python-3.9%2B%20stdlib-3b2500?logo=python&logoColor=white" alt="Python 3.9+ stdlib" /></a>
@@ -18,7 +18,7 @@
 
 <p>
   <a href="#старт-за-3-шага"><strong>Старт за 3 шага</strong></a> ·
-  <a href="#counter-strike-2-нативный-запуск-и-все-серверы-vac"><strong>Counter-Strike 2</strong></a> ·
+  <a href="#counter-strike-2-выделенный-профиль-запуска-в-mac-tonium"><strong>Counter-Strike 2</strong></a> ·
   <a href="#как-работает-автоподбор"><strong>Как это работает</strong></a> ·
   <a href="#база-совместимости-266-игр"><strong>266 игр</strong></a> ·
   <a href="#для-продвинутых-cli"><strong>Команды CLI</strong></a> ·
@@ -47,17 +47,18 @@
 
 ---
 
-## Counter-Strike 2 (нативный запуск и все серверы VAC)
+## Counter-Strike 2 (выделенный профиль запуска в MAC-TONIUM)
 
-**MAC-TONIUM** поддерживает **CS2** «из коробки» — как на официальных серверах **VAC**, так и на серверах сообщества и с ботами:
+**MAC-TONIUM v3.2.0** предоставляет выделенный режим запуска Windows-сборки `cs2.exe` через **Wine + DXMT/DXVK** с оптимизированным префиксом `cs2`:
 
 ```bash
 mac-tonium cs2 --prepare --install-deps --run
 ```
 
-- **Режим Steam-in-Prefix (`--mode steam`):** запускает Windows Steam внутри выделенного префикса `cs2` (`steam.exe -silent -no-cef-sandbox -applaunch 730`), чтобы **VAC** работал на всех официальных серверах.
-- **Автонастройка и фиксы:** автоматически ставит `vcrun2022`, `d3dcompiler_47`, `corefonts`, прописывает `LaunchOptions` в `localconfig.vdf`, создаёт `game/csgo/cfg/mac_tonium.cfg` (`fps_max 0`, `m_rawinput 1`, `snd_mixahead 0.02`) и включает фиксы мыши/звука (`WINEMAC_CAPTURE_CURSOR=1`, `WINE_COREAUDIO_LATENCY=10`).
-- **В нативном приложении:** нажмите кнопку **🎯 CS2** в верхней панели или выберите её через `⌘K`.
+- **Режим Steam-in-Prefix (`--mode steam`):** запускает Windows Steam внутри префикса `cs2` (`steam.exe -silent -no-cef-sandbox -applaunch 730`). Стабильно работает на серверах сообщества, в локальных/бот-матчах (`--offline`) и на части официальных режимов *(под Wine VAC может иногда ограничивать строгие официальные серверы)*.
+- **Безопасная запись `localconfig.vdf`:** VDF-парсер учитывает вложенные блоки `{ ... }` и создаёт резервную копию `localconfig.vdf.bak` перед обновлением `LaunchOptions` для AppID `730`.
+- **Гибкий RHI и конфиг:** по умолчанию используется `-dx11` (DXMT / DXVK), опционально доступен `--vulkan` (DXVK + MoltenVK) и `--no-cfg` для сохранения вашего `mac_tonium.cfg` без перезаписи.
+- **Автонастройка:** ставит `vcrun2022`, `d3dcompiler_47`, `corefonts`, генерирует `mac_tonium.cfg` (`fps_max 0`, `m_rawinput 1`, `snd_mixahead 0.02`) и включает фиксы мыши/аудио (`WINEMAC_CAPTURE_CURSOR=1`, `WINE_COREAUDIO_LATENCY=10`).
 
 ---
 
@@ -128,7 +129,7 @@ mac-tonium /path/to/game.exe                # Быстрый запуск люб
 mac-tonium install /path/to/setup.exe       # Умный запуск репаков / Inno Setup / GOG
 mac-tonium doctor                           # Глубокая диагностика системы
 mac-tonium check-game cs2                   # Проверка античита и требований
-mac-tonium cs2 --prepare --install-deps --run # Нативная подготовка и запуск CS2 (VAC)
+mac-tonium cs2 --prepare --install-deps --run # Выделенный профиль и запуск CS2 (DXMT / DXVK)
 mac-tonium fortnite --prepare --install-deps --run # Нативная подготовка Fortnite (UE5)
 mac-tonium fortnite --cloud --cloud-provider xbox # Облачный Fortnite в окне MAC-TONIUM
 mac-tonium perf --optimize --prewarm --bench # Телеметрия, оптимизация префикса и бенчмарк

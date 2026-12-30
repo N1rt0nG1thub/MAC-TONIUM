@@ -137,7 +137,7 @@
     ],
     "env": {
       "SDL_VIDEO_MINIMIZE_ON_FOCUS_LOSS": "0",
-      "MACTONIUM_CS2_NATIVE": "1"
+      "MACTONIUM_CS2_PROFILE": "1"
     },
     "launch_args": [
       "-dx11",
@@ -147,7 +147,7 @@
       "+exec",
       "mac_tonium.cfg"
     ],
-    "notes": "Нативная поддержка CS2 (v2.8.0): DXMT + -dx11 на Apple Silicon, DXVK на Hackintosh, автоконфиг mac_tonium.cfg и competitive-пресет."
+    "notes": "Выделенный профиль CS2 в MAC-TONIUM (v3.2.0): Wine + DXMT (-dx11) на Apple Silicon, DXVK на Hackintosh, Steam-in-Prefix и mac_tonium.cfg."
   },
   {
     "id": "fallout-4",

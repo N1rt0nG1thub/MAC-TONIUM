@@ -13,7 +13,12 @@ from .anticheat import check_game_anticheat
 from .bundler import create_game_app_bundle, create_launcher_app_bundle
 from .config import Config, VALID_BACKENDS, VALID_WIN_VERSIONS, get_paths, load_config, save_config
 from .cs2 import check_cs2_readiness, prepare_cs2_launch
-from .fortnite import check_fortnite_readiness, prepare_fortnite_launch
+from .fortnite import (
+    FORTNITE_RISK_WARNING,
+    check_fortnite_readiness,
+    launch_fortnite_cloud,
+    prepare_fortnite_launch,
+)
 from .diagnostics import (
     analyze_log_file,
     collect_crash_logs,
@@ -694,6 +699,14 @@ def _cmd_cs2(args: argparse.Namespace) -> int:
 
 def _cmd_fortnite(args: argparse.Namespace) -> int:
     paths = get_paths()
+    if args.cloud:
+        res = launch_fortnite_cloud(provider=args.cloud_provider, force_browser=args.browser)
+        if args.json:
+            _print_json(res)
+        else:
+            print(f"Fortnite Cloud ({res['provider']}): {res['url']} [{res['window_backend']}]")
+        return 0
+
     if args.prepare or args.run:
         res = prepare_fortnite_launch(
             fortnite_path=args.path,
@@ -1164,12 +1177,15 @@ def build_parser() -> argparse.ArgumentParser:
     p_cs2.set_defaults(func=_cmd_cs2)
 
     # fortnite
-    p_fn = sub.add_parser("fortnite", help="Нативная подготовка, UE5-конфиг и запуск Fortnite")
+    p_fn = sub.add_parser("fortnite", help="Нативная подготовка, UE5-конфиг, Cloud Mode и запуск Fortnite")
     p_fn.add_argument("--path", help="Путь к FortniteClient-Win64-Shipping.exe")
     p_fn.add_argument("--dx11", action="store_true", help="Использовать DX11 (DXMT/DXVK) вместо DX12 (D3DMetal)")
     p_fn.add_argument("--prepare", action="store_true", help="Создать/оптимизировать префикс fortnite и GameUserSettings.ini")
     p_fn.add_argument("--install-deps", action="store_true", help="Установить vcrun2022, d3dcompiler_47, corefonts, dotnet48")
     p_fn.add_argument("--run", action="store_true", help="Подготовить и запустить Fortnite")
+    p_fn.add_argument("--cloud", action="store_true", help="Открыть официальный Fortnite Cloud (Xbox/GeForce NOW) в окне MAC-TONIUM")
+    p_fn.add_argument("--cloud-provider", choices=("xbox", "gfn"), default="xbox", help="Провайдер облачного запуска (xbox или gfn)")
+    p_fn.add_argument("--browser", action="store_true", help="Открыть Cloud Mode в системном браузере")
     p_fn.add_argument("--dry-run", action="store_true")
     p_fn.add_argument("--mock", help="Симуляция платформы")
     p_fn.add_argument("--json", action="store_true")

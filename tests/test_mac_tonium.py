@@ -996,5 +996,47 @@ class V30LiquidGlassAndFortniteTests(unittest.TestCase):
             self.assertEqual(prep["plan"]["prefix"]["name"], "fortnite")
 
 
+class V31EACRuntimeAndCloudTests(unittest.TestCase):
+    def test_eac_and_battleye_runtime_env_forwarding(self) -> None:
+        from mac_tonium.runtimes import discover_runtimes
+
+        with tempfile.TemporaryDirectory() as tmp:
+            paths = get_paths(tmp).ensure()
+            eac_dir = paths.runtimes_dir / "eac_runtime"
+            be_dir = paths.runtimes_dir / "battleye_runtime"
+            eac_dir.mkdir(parents=True, exist_ok=True)
+            be_dir.mkdir(parents=True, exist_ok=True)
+
+            runtimes = discover_runtimes(paths, Config())
+            self.assertTrue(runtimes["eac_runtime"].installed)
+            self.assertTrue(runtimes["battleye_runtime"].installed)
+
+            plan = build_launch_env(
+                prefix_path=Path(tmp) / "pfx",
+                profile=mock_profile("apple-silicon"),
+                config=Config(),
+                runtimes=runtimes,
+                paths=paths,
+            )
+            self.assertEqual(plan.env.get("PROTON_EAC_RUNTIME"), str(eac_dir))
+            self.assertEqual(plan.env.get("PROTON_BATTLEYE_RUNTIME"), str(be_dir))
+
+    def test_fortnite_cloud_mode_and_risk_warning(self) -> None:
+        from unittest.mock import patch
+        from mac_tonium.fortnite import check_fortnite_readiness, launch_fortnite_cloud
+
+        with tempfile.TemporaryDirectory() as tmp:
+            paths = get_paths(tmp).ensure()
+            ready = check_fortnite_readiness(paths=paths, mock="apple-silicon")
+            self.assertIn("EasyAntiCheat", ready["risk_warning"])
+            self.assertIn("xbox", ready["cloud_urls"])
+
+            with patch("mac_tonium.gui.native_app.webbrowser.open") as mock_open:
+                res = launch_fortnite_cloud(provider="gfn", force_browser=True)
+                self.assertEqual(res["provider"], "gfn")
+                self.assertEqual(res["window_backend"], "browser")
+                mock_open.assert_called_once()
+
+
 if __name__ == "__main__":
     unittest.main()

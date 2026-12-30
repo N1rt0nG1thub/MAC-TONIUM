@@ -19,6 +19,16 @@ from .wine_manager import install_dependencies
 
 FORTNITE_PREFIX_NAME = "fortnite"
 FORTNITE_REQUIRED_WINETRICKS = ("vcrun2022", "d3dcompiler_47", "corefonts", "dotnet48")
+FORTNITE_CLOUD_URLS = {
+    "xbox": "https://www.xbox.com/play/games/fortnite/BT5P2X999VH2",
+    "gfn": "https://play.geforcenow.com/games?game-id=46bfab06-d864-465d-9e56-2d9e45cdee0a",
+}
+FORTNITE_RISK_WARNING = (
+    "ВНИМАНИЕ: Fortnite использует ядерный античит EasyAntiCheat (EOS) / BattlEye. "
+    "Запуск онлайн-матчей через Wine/слои совместимости не поддерживается Epic Games "
+    "и может привести к кику с сервера, ошибке античита или блокировке аккаунта (используйте на свой риск). "
+    "Для стабильного онлайна используйте встроенный режим `mac-tonium fortnite --cloud`."
+)
 
 FORTNITE_USER_SETTINGS_INI = """[/Script/FortniteGame.FortGameUserSettings]
 bUseVSync=False
@@ -93,6 +103,30 @@ def install_fortnite_deps(paths: Optional[Paths] = None, dry_run: bool = False) 
     )
 
 
+def inspect_fortnite_eac(exe_path: Optional[Path]) -> Dict[str, Any]:
+    """Check presence of EasyAntiCheat_EOS / BattlEye files in the Fortnite folder."""
+    if not exe_path or not exe_path.exists():
+        return {"eac_eos_present": False, "battleye_present": False, "eos_dir": None}
+    win64 = exe_path.parent
+    eos_dir = win64 / "EasyAntiCheat"
+    be_dir = win64 / "BattlEye"
+    return {
+        "eac_eos_present": eos_dir.exists(),
+        "battleye_present": be_dir.exists(),
+        "eos_dir": str(eos_dir) if eos_dir.exists() else None,
+    }
+
+
+def launch_fortnite_cloud(provider: str = "xbox", force_browser: bool = False) -> Dict[str, Any]:
+    """Open official Fortnite Cloud Gaming inside MAC-TONIUM Liquid Glass window."""
+    from .gui.native_app import launch_native_window
+
+    key = (provider or "xbox").strip().lower()
+    url = FORTNITE_CLOUD_URLS.get(key, FORTNITE_CLOUD_URLS["xbox"])
+    backend = launch_native_window(url, title="MAC-TONIUM · Fortnite Cloud", force_browser=force_browser)
+    return {"provider": key, "url": url, "window_backend": backend}
+
+
 def check_fortnite_readiness(
     fortnite_path: Optional[str | Path] = None,
     dx11: bool = False,
@@ -113,6 +147,8 @@ def check_fortnite_readiness(
 
     wine_ok = bool(runtimes.get("wine") and runtimes["wine"].installed)
     backend_ok = bool(runtimes.get(recommended_backend) and runtimes[recommended_backend].installed)
+    eac_rt = runtimes.get("eac_runtime")
+    eac_rt_ok = bool(eac_rt and eac_rt.installed)
     pfx = get_prefix(FORTNITE_PREFIX_NAME, paths)
     ac = check_game_anticheat(str(resolved_exe or "FortniteClient-Win64-Shipping.exe"), fix_id="fortnite")
 
@@ -123,11 +159,15 @@ def check_fortnite_readiness(
         "rhi": "dx11" if not use_d3dmetal else "dx12",
         "wine_installed": wine_ok,
         "backend_installed": backend_ok,
+        "eac_runtime_installed": eac_rt_ok,
+        "eac_files": inspect_fortnite_eac(resolved_exe),
         "prefix_ready": pfx is not None,
         "prefix_name": FORTNITE_PREFIX_NAME,
         "compiler_threads": compute_optimal_threads(profile),
         "vram_mb": compute_vram_mb(profile),
         "required_winetricks": list(FORTNITE_REQUIRED_WINETRICKS),
+        "cloud_urls": FORTNITE_CLOUD_URLS,
+        "risk_warning": FORTNITE_RISK_WARNING,
         "anticheat": ac.to_dict(),
         "ready": exe_found and wine_ok and backend_ok,
     }

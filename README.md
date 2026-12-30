@@ -7,7 +7,7 @@
 **Простой способ запускать Windows-игры на macOS (Apple Silicon / Intel) и Hackintosh**
 
 <p>
-  <a href="https://github.com/N1rt0nG1thub/MAC-TONIUM/releases/tag/v3.0.0"><img src="assets/badge-release.svg" alt="Release v3.0.0" /></a>
+  <a href="https://github.com/N1rt0nG1thub/MAC-TONIUM/releases/tag/v3.1.0"><img src="assets/badge-release.svg" alt="Release v3.1.0" /></a>
   <a href="#counter-strike-2-нативный-запуск-и-все-серверы-vac"><img src="assets/badge-cs2.svg" alt="Counter-Strike 2 Native + VAC" /></a>
   <a href="https://github.com/N1rt0nG1thub/MAC-TONIUM"><img src="https://img.shields.io/badge/macOS-13%2B%20%7C%20Apple%20Silicon%20%26%20Intel-111827?logo=apple&logoColor=white" alt="macOS 13+" /></a>
   <a href="#особенности-для-hackintosh"><img src="https://img.shields.io/badge/Hackintosh-OpenCore%20Ready-f59e0b" alt="Hackintosh OpenCore Ready" /></a>
@@ -61,17 +61,21 @@ mac-tonium cs2 --prepare --install-deps --run
 
 ---
 
-## Fortnite (нативная подготовка UE5)
+## Fortnite (UE5 + EAC Runtime + Cloud Mode)
 
-**MAC-TONIUM v3.0.0** включает отдельный модуль подготовки **Fortnite (Unreal Engine 5)**:
+**MAC-TONIUM v3.1.0** включает полную подготовку **Fortnite (Unreal Engine 5)**, поддержку официальных **Proton EasyAntiCheat / BattlEye Runtime** (`PROTON_EAC_RUNTIME` / `PROTON_BATTLEYE_RUNTIME`) и встроенный **Cloud Mode** в окне Liquid Glass:
 
 ```bash
+# Нативная подготовка UE5 (префикс, зависимости, GameUserSettings.ini, D3DMetal/DXMT)
 mac-tonium fortnite --prepare --install-deps --run
+
+# Официальный онлайн-режим без ограничений EAC прямо в окне MAC-TONIUM (Xbox Cloud / GeForce NOW)
+mac-tonium fortnite --cloud --cloud-provider xbox
 ```
 
-- Автоматически находит `FortniteClient-Win64-Shipping.exe` (Epic Games / Heroic / префиксы MAC-TONIUM), создаёт префикс `fortnite` и устанавливает `vcrun2022`, `d3dcompiler_47`, `corefonts`, `dotnet48`.
-- Выбирает **D3DMetal (DX12)** на Apple Silicon macOS 14+ (или **DXMT/DXVK** с `-dx11`), записывает `GameUserSettings.ini` (`bUseVSync=False`, `FrameRateLimit=0`) и прогревает шейдеры.
-- > **Важно про античит:** онлайн-матчи Fortnite используют ядерный **EasyAntiCheat (EOS)**, который блокируется под Wine/macOS. **MAC-TONIUM** честно предупреждает об этом до запуска через `mac-tonium check-game fortnite` / `mac-tonium fortnite`.
+> [!WARNING]
+> **Предупреждение о последствиях (EasyAntiCheat / BattlEye):**
+> Онлайн-матчи Fortnite защищены ядерным античитом **EasyAntiCheat (EOS)**, который **не поддерживается Epic Games под Wine/macOS**. Попытка запуска онлайн-матчей через Wine или любые слои совместимости может привести к **кику с сервера, ошибке античита или блокировке (бану) аккаунта**. Используйте локальный запуск через Wine **на свой страх и риск**; для безопасной игры в онлайне используйте `mac-tonium fortnite --cloud`.
 
 ---
 
@@ -126,6 +130,7 @@ mac-tonium doctor                           # Глубокая диагност�
 mac-tonium check-game cs2                   # Проверка античита и требований
 mac-tonium cs2 --prepare --install-deps --run # Нативная подготовка и запуск CS2 (VAC)
 mac-tonium fortnite --prepare --install-deps --run # Нативная подготовка Fortnite (UE5)
+mac-tonium fortnite --cloud --cloud-provider xbox # Облачный Fortnite в окне MAC-TONIUM
 mac-tonium perf --optimize --prewarm --bench # Телеметрия, оптимизация префикса и бенчмарк
 
 # Рантаймы и база игр

@@ -118,6 +118,16 @@ RUNTIME_MANIFEST: Dict[str, Dict[str, Any]] = {
         "brew": "brew install winetricks",
         "note": "Установка библиотек Windows (vcrun2022, corefonts, dxvk, dotnet).",
     },
+    "eac_runtime": {
+        "name": "Proton EasyAntiCheat Runtime",
+        "homepage": "https://store.steampowered.com/app/1826330/Proton_EasyAntiCheat_Runtime/",
+        "note": "Официальный мост EAC для игр, где разработчик включил поддержку Wine/Proton (PROTON_EAC_RUNTIME).",
+    },
+    "battleye_runtime": {
+        "name": "Proton BattlEye Runtime",
+        "homepage": "https://store.steampowered.com/app/1161040/Proton_BattlEye_Runtime/",
+        "note": "Официальный мост BattlEye для поддерживаемых игр (PROTON_BATTLEYE_RUNTIME).",
+    },
 }
 
 UPDATABLE_RUNTIMES: Tuple[str, ...] = ("dxmt", "dxvk", "moltenvk", "wine")
@@ -265,6 +275,26 @@ def _discover_winetricks(paths: Paths, config: Config) -> RuntimeComponent:
     )
 
 
+def _discover_anticheat_runtime(comp_id: str, folder_name: str, paths: Paths, config: Config) -> RuntimeComponent:
+    custom = config.custom_runtime_paths.get(comp_id)
+    steam_common = Path.home() / "Library" / "Application Support" / "Steam" / "steamapps" / "common"
+    candidates = [
+        custom or "",
+        str(paths.runtimes_dir / comp_id),
+        str(steam_common / folder_name),
+    ]
+    found = _find_first_existing(candidates)
+    return RuntimeComponent(
+        id=comp_id,
+        name=RUNTIME_MANIFEST[comp_id]["name"],
+        kind="tool",
+        installed=found is not None,
+        path=str(found) if found else None,
+        source="managed" if (found and str(paths.runtimes_dir) in str(found)) else "system",
+        description=RUNTIME_MANIFEST[comp_id]["note"],
+    )
+
+
 def discover_runtimes(
     paths: Optional[Paths] = None,
     config: Optional[Config] = None,
@@ -279,6 +309,8 @@ def discover_runtimes(
         _discover_dxvk(paths, config),
         _discover_moltenvk(paths, config),
         _discover_winetricks(paths, config),
+        _discover_anticheat_runtime("eac_runtime", "Proton EasyAntiCheat Runtime", paths, config),
+        _discover_anticheat_runtime("battleye_runtime", "Proton BattlEye Runtime", paths, config),
     ]
     return {comp.id: comp for comp in components}
 

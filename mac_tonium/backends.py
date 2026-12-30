@@ -225,6 +225,16 @@ def build_launch_env(
     # Esync / Msync + ulimit target hint
     env["MACTONIUM_ULIMIT_NOFILE"] = "524288"
 
+    # Official Proton EAC / BattlEye runtime bridges (when installed)
+    eac_rt = runtimes.get("eac_runtime")
+    if eac_rt and eac_rt.installed and eac_rt.path:
+        env.setdefault("PROTON_EAC_RUNTIME", eac_rt.path)
+        notes.append("Обнаружен официальный Proton EasyAntiCheat Runtime.")
+    be_rt = runtimes.get("battleye_runtime")
+    if be_rt and be_rt.installed and be_rt.path:
+        env.setdefault("PROTON_BATTLEYE_RUNTIME", be_rt.path)
+        notes.append("Обнаружен официальный Proton BattlEye Runtime.")
+
     # AVX advertising for Rosetta 2 on Apple Silicon (macOS 15+)
     avx = bool_env("MACTONIUM_AVX_EMULATE", config.avx_emulate) if base_env is None else config.avx_emulate
     if profile.is_apple_silicon and avx:

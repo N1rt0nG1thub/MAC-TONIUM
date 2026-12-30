@@ -1,7 +1,7 @@
 """MAC-TONIUM — Proton-inspired compatibility layer for macOS & Hackintosh."""
 
 __app_name__ = "MAC-TONIUM"
-__version__ = "3.0.0"
+__version__ = "3.1.0"
 __description__ = (
     "Proton-like Windows game compatibility layer, shader cache manager, "
     "log analyzer & launcher for macOS (Apple Silicon & Intel) and Hackintosh."

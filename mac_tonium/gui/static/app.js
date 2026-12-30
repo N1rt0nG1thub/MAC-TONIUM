@@ -239,7 +239,7 @@ function renderOverview() {
   const s = state.status;
   if (!s) return;
   const p = s.profile;
-  $("versionChip").textContent = `v${s.version || "3.0.0"}`;
+  $("versionChip").textContent = `v${s.version || "3.1.0"}`;
   $("heroCpu").textContent = `${p.cpu_brand || "CPU"} · ${p.memory_gb || "?"} GB RAM`;
   const gpu = p.primary_gpu;
   $("heroGpu").textContent = gpu
@@ -485,7 +485,7 @@ async function loadAllData() {
     state.demoMode = true;
     const key = state.selectedProfile === "live" ? "hackintosh-amd" : state.selectedProfile;
     const prof = DEMO_PROFILES[key] || DEMO_PROFILES["apple-silicon"];
-    state.status = { version: "3.0.0", profile: prof, runtimes: DEMO_RUNTIMES, config: state.config };
+    state.status = { version: "3.1.0", profile: prof, runtimes: DEMO_RUNTIMES, config: state.config };
     state.shaders = [{ scope: "total", file_count: 14, size_mb: 84.3 }];
     state.telemetry = {
       compiler_threads: Math.max(2, Math.floor((prof.cpu_cores || 8) / 2)),
@@ -775,10 +775,10 @@ async function prepareFortnite() {
     const plan = res.plan;
     $("quickExeInput").value = plan.target;
     $("quickPresetSelect").value = "performance";
-    $("quickPlanBox").textContent = plan.shell_command;
-    $("quickPlanMeta").textContent = `Fortnite UE5 Ready · ${plan.backend.toUpperCase()} · Prefix: ${plan.prefix.name}`;
+    $("quickPlanBox").textContent = `${plan.shell_command}\n\n# ${res.readiness.risk_warning || ""}`;
+    $("quickPlanMeta").textContent = `Fortnite UE5 Ready · ${plan.backend.toUpperCase()} · Prefix: ${plan.prefix.name} · EAC Runtime: ${res.readiness.eac_runtime_installed ? "OK" : "missing"}`;
     switchTab("overview");
-    toast("🛡 Fortnite префикс и UE5-конфиг настроены! (Онлайн ограничен EAC)");
+    toast("🛡 Fortnite префикс и UE5-конфиг настроены! Для онлайн-матчей используйте --cloud.");
     loadAllData();
   } catch (err) {
     toast(err.message);

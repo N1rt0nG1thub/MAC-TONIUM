@@ -8,7 +8,7 @@
 
 <p>
   <a href="https://github.com/N1rt0nG1thub/MAC-TONIUM/releases/tag/v2.9.0"><img src="assets/badge-release.svg" alt="Release v2.9.0" /></a>
-  <a href="#как-работает-автоподбор"><img src="assets/badge-cs2.svg" alt="Counter-Strike 2 Native + VAC" /></a>
+  <a href="#counter-strike-2-нативный-запуск-и-все-серверы-vac"><img src="assets/badge-cs2.svg" alt="Counter-Strike 2 Native + VAC" /></a>
   <a href="https://github.com/N1rt0nG1thub/MAC-TONIUM"><img src="https://img.shields.io/badge/macOS-13%2B%20%7C%20Apple%20Silicon%20%26%20Intel-111827?logo=apple&logoColor=white" alt="macOS 13+" /></a>
   <a href="#особенности-для-hackintosh"><img src="https://img.shields.io/badge/Hackintosh-OpenCore%20Ready-f59e0b" alt="Hackintosh OpenCore Ready" /></a>
   <a href="https://www.python.org/"><img src="https://img.shields.io/badge/Python-3.9%2B%20stdlib-3b2500?logo=python&logoColor=white" alt="Python 3.9+ stdlib" /></a>
@@ -18,6 +18,7 @@
 
 <p>
   <a href="#старт-за-3-шага"><strong>Старт за 3 шага</strong></a> ·
+  <a href="#counter-strike-2-нативный-запуск-и-все-серверы-vac"><strong>Counter-Strike 2</strong></a> ·
   <a href="#как-работает-автоподбор"><strong>Как это работает</strong></a> ·
   <a href="#база-совместимости-262-игры"><strong>262 игры</strong></a> ·
   <a href="#для-продвинутых-cli"><strong>Команды CLI</strong></a> ·
@@ -41,8 +42,22 @@
    ```
    Это автоматически проверит Rosetta 2, скачает **DXMT, DXVK-macOS, MoltenVK, Wine** с проверкой SHA-256 и подключит нативный Steam.
 3. **Запустите игру:**
-   - Откройте **`MAC-TONIUM.app`** (или выполните `mac-tonium`) — откроется графический лаунчер.
+   - Откройте **`MAC-TONIUM.app`** (или выполните `mac-tonium`) — запустится **нативное приложение macOS** (`AppKit + WKWebView`, без браузера).
    - Или просто **перетащите любой `.exe` на иконку `MAC-TONIUM.app`** (или выполните `mac-tonium путь/к/игре.exe`).
+
+---
+
+## Counter-Strike 2 (нативный запуск и все серверы VAC)
+
+**MAC-TONIUM** поддерживает **CS2** «из коробки» — как на официальных серверах **VAC**, так и на серверах сообщества и с ботами:
+
+```bash
+mac-tonium cs2 --prepare --install-deps --run
+```
+
+- **Режим Steam-in-Prefix (`--mode steam`):** запускает Windows Steam внутри выделенного префикса `cs2` (`steam.exe -silent -no-cef-sandbox -applaunch 730`), чтобы **VAC** работал на всех официальных серверах.
+- **Автонастройка и фиксы:** автоматически ставит `vcrun2022`, `d3dcompiler_47`, `corefonts`, прописывает `LaunchOptions` в `localconfig.vdf`, создаёт `game/csgo/cfg/mac_tonium.cfg` (`fps_max 0`, `m_rawinput 1`, `snd_mixahead 0.02`) и включает фиксы мыши/звука (`WINEMAC_CAPTURE_CURSOR=1`, `WINE_COREAUDIO_LATENCY=10`).
+- **В нативном приложении:** нажмите кнопку **🎯 CS2** в верхней панели или выберите её через `⌘K`.
 
 ---
 
@@ -89,12 +104,13 @@
 
 ```bash
 # Базовые команды
-mac-tonium                                  # Открыть GUI-лаунчер
+mac-tonium                                  # Открыть нативное приложение macOS
+mac-tonium gui --browser                    # Открыть интерфейс в браузере (или --server-only)
 mac-tonium /path/to/game.exe                # Быстрый запуск любого .exe
 mac-tonium install /path/to/setup.exe       # Умный запуск репаков / Inno Setup / GOG
 mac-tonium doctor                           # Глубокая диагностика системы
 mac-tonium check-game cs2                   # Проверка античита и требований
-mac-tonium cs2 --prepare --run              # Нативная подготовка и запуск Counter-Strike 2
+mac-tonium cs2 --prepare --install-deps --run # Нативная подготовка и запуск CS2 (VAC)
 mac-tonium perf --optimize --prewarm --bench # Телеметрия, оптимизация префикса и бенчмарк
 
 # Рантаймы и база игр

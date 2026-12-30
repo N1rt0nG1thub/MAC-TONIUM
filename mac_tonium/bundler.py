@@ -143,9 +143,9 @@ def create_launcher_app_bundle(output_path: Path | str) -> Path:
         '  exec python3 -m mac_tonium run "$1"\n'
         "fi\n"
         'if command -v mac-tonium >/dev/null 2>&1; then\n'
-        '  exec mac-tonium gui --open\n'
+        '  exec mac-tonium gui\n'
         "fi\n"
-        'exec python3 -m mac_tonium gui --open\n'
+        'exec python3 -m mac_tonium gui\n'
     )
     _write_executable(macos_dir / "MAC-TONIUM", script)
 

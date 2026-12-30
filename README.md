@@ -7,7 +7,7 @@
 **Простой способ запускать Windows-игры на macOS (Apple Silicon / Intel) и Hackintosh**
 
 <p>
-  <a href="https://github.com/N1rt0nG1thub/MAC-TONIUM/releases/tag/v2.8.0"><img src="assets/badge-release.svg" alt="Release v2.8.0" /></a>
+  <a href="https://github.com/N1rt0nG1thub/MAC-TONIUM/releases/tag/v2.9.0"><img src="assets/badge-release.svg" alt="Release v2.9.0" /></a>
   <a href="https://github.com/N1rt0nG1thub/MAC-TONIUM"><img src="https://img.shields.io/badge/macOS-13%2B%20%7C%20Apple%20Silicon%20%26%20Intel-111827?logo=apple&logoColor=white" alt="macOS 13+" /></a>
   <a href="#особенности-для-hackintosh"><img src="https://img.shields.io/badge/Hackintosh-OpenCore%20Ready-f59e0b" alt="Hackintosh OpenCore Ready" /></a>
   <a href="https://www.python.org/"><img src="https://img.shields.io/badge/Python-3.9%2B%20stdlib-3b2500?logo=python&logoColor=white" alt="Python 3.9+ stdlib" /></a>
@@ -50,6 +50,8 @@
 Вам не нужно разбираться, что такое DXMT, DXVK или D3DMetal — **MAC-TONIUM** делает это сам:
 
 - **Умный анализатор `.exe`:** читает заголовки и импорты любого неизвестного `.exe`, определяет 32/64-bit, движок (Unity, Unreal, Source) и нужный DirectX (`d3d9` → **DXVK**, `d3d11` → **DXMT**, `d3d12` → **D3DMetal**), а также сам добавляет `vcrun2019` и `d3dcompiler_47`.
+- **Нативное приложение macOS (v2.9.0):**
+  - `MAC-TONIUM.app` и `mac-tonium` теперь открываются как **полноценное нативное окно macOS** (`AppKit + WKWebView`, тёмная тема, прозрачный titlebar, иконка в Dock, меню `⌘R` / `⌘Q` / `⌘C` / `⌘V` и `⌘K`, без браузера и адресной строки), с автоматическим fallback в app-mode / браузер (`mac-tonium gui --browser`).
 - **Нативная поддержка Counter-Strike 2 (v2.8.0):**
   - Команда `mac-tonium cs2 --prepare` / `mac-tonium cs2 --run` (и кнопка **🎯 CS2** в GUI) автоматически находят `cs2.exe`, создают оптимизированный префикс `cs2`, записывают `game/csgo/cfg/mac_tonium.cfg` (`fps_max 0`, `snd_mixahead 0.02`, `engine_low_latency_sleep_after_client_tick true`), прогревают шейдерный кэш и запускают Source 2 с `-dx11 -novid -nojoy -high -threads N` через **DXMT** (Apple Silicon) или **DXVK** (Hackintosh).
 - **Автофиксы и Real Performance Engine (v2.7.0):**

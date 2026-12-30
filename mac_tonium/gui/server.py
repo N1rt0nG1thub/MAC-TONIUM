@@ -404,20 +404,48 @@ def serve_gui(
     host: str = "127.0.0.1",
     port: int = 7788,
     open_browser: bool = False,
+    native: bool = True,
+    server_only: bool = False,
     mock: Optional[str] = None,
 ) -> int:
+    import threading
+    from .native_app import launch_native_window
+
     server = create_server(host=host, port=port, mock=mock)
     actual_port = server.server_address[1]
     url = f"http://{host}:{actual_port}"
-    print(f"=== {__app_name__} v{__version__} GUI ===")
-    print(f"Откройте в браузере: {url}")
-    print("Нажмите Ctrl+C для остановки.")
-    if open_browser:
-        webbrowser.open(url)
+    print(f"=== {__app_name__} v{__version__} ===")
+    print(f"URL: {url}")
+
+    if server_only:
+        print("Режим сервера (без окна). Нажмите Ctrl+C для остановки.")
+        try:
+            server.serve_forever()
+        except KeyboardInterrupt:
+            print("\nОстановка сервера MAC-TONIUM...")
+        finally:
+            server.server_close()
+        return 0
+
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+
     try:
-        server.serve_forever()
+        backend = launch_native_window(
+            url,
+            title=f"{__app_name__} v{__version__}",
+            force_browser=open_browser or not native,
+        )
+        print(f"Окно запущено ({backend}).")
+        if backend in ("macos-wkwebview", "pywebview"):
+            # Blocking native window closed by user -> clean shutdown
+            server.shutdown()
+            return 0
+        # Non-blocking browser/chromium-app: wait for Ctrl+C
+        thread.join()
     except KeyboardInterrupt:
-        print("\nОстановка сервера MAC-TONIUM...")
+        print("\nОстановка MAC-TONIUM...")
     finally:
+        server.shutdown()
         server.server_close()
     return 0

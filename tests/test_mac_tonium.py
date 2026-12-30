@@ -925,5 +925,26 @@ class V28CS2NativeTests(unittest.TestCase):
             self.assertIsNotNone(res["deps"])
 
 
+class V29NativeAppTests(unittest.TestCase):
+    def test_native_window_source_and_launcher_fallback(self) -> None:
+        from unittest.mock import patch
+        from mac_tonium.bundler import create_launcher_app_bundle
+        from mac_tonium.gui.native_app import SWIFT_NATIVE_WINDOW_SOURCE, launch_native_window
+
+        self.assertIn("WKWebView", SWIFT_NATIVE_WINDOW_SOURCE)
+        self.assertIn("NSWindow", SWIFT_NATIVE_WINDOW_SOURCE)
+
+        with patch("mac_tonium.gui.native_app.webbrowser.open") as mock_open:
+            backend = launch_native_window("http://127.0.0.1:7788", force_browser=True)
+            self.assertEqual(backend, "browser")
+            mock_open.assert_called_once_with("http://127.0.0.1:7788")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            app = create_launcher_app_bundle(Path(tmp) / "MAC-TONIUM.app")
+            launcher_script = (app / "Contents" / "MacOS" / "MAC-TONIUM").read_text(encoding="utf-8")
+            self.assertIn("mac-tonium gui", launcher_script)
+            self.assertNotIn("mac-tonium gui --open", launcher_script)
+
+
 if __name__ == "__main__":
     unittest.main()

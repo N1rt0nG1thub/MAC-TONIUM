@@ -694,7 +694,14 @@ def _cmd_cs2(args: argparse.Namespace) -> int:
 def _cmd_gui(args: argparse.Namespace) -> int:
     from .gui.server import serve_gui
 
-    return serve_gui(host=args.host, port=args.port, open_browser=args.open, mock=args.mock)
+    return serve_gui(
+        host=args.host,
+        port=args.port,
+        open_browser=args.browser or args.open,
+        native=not (args.browser or args.open),
+        server_only=args.server_only,
+        mock=args.mock,
+    )
 
 
 def _cmd_wine(args: argparse.Namespace) -> int:
@@ -1107,10 +1114,12 @@ def build_parser() -> argparse.ArgumentParser:
     p_cs2.set_defaults(func=_cmd_cs2)
 
     # gui
-    p_gui = sub.add_parser("gui", help="Запустить графический лаунчер MAC-TONIUM (localhost)")
+    p_gui = sub.add_parser("gui", help="Запустить нативное приложение MAC-TONIUM (или веб-интерфейс)")
     p_gui.add_argument("--host", default="127.0.0.1")
     p_gui.add_argument("--port", type=int, default=7788)
-    p_gui.add_argument("--open", action="store_true", help="Открыть браузер автоматически")
+    p_gui.add_argument("--open", action="store_true", help="Открыть в браузере вместо нативного окна")
+    p_gui.add_argument("--browser", action="store_true", help="Открыть в системном браузере")
+    p_gui.add_argument("--server-only", action="store_true", help="Запустить только HTTP-сервер без окна")
     p_gui.add_argument("--mock", help="Запустить с симуляцией платформы")
     p_gui.set_defaults(func=_cmd_gui)
 
@@ -1120,7 +1129,7 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: Optional[List[str]] = None) -> int:
     raw_argv = list(sys.argv[1:] if argv is None else argv)
     if not raw_argv:
-        raw_argv = ["gui", "--open"]
+        raw_argv = ["gui"]
     elif not raw_argv[0].startswith("-") and (
         raw_argv[0].lower().endswith((".exe", ".msi")) or Path(raw_argv[0]).is_file()
     ):

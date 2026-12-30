@@ -78,7 +78,7 @@ body {
   backdrop-filter: blur(24px);
   -webkit-backdrop-filter: blur(24px);
   border-right: 1px solid var(--border);
-  padding: 20px 16px;
+  padding: 36px 16px 20px;
   display: flex;
   flex-direction: column;
   gap: 16px;

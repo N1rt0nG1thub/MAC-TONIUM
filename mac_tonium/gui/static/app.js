@@ -748,9 +748,10 @@ async function prepareCs2() {
     $("quickExeInput").value = plan.target;
     $("quickPresetSelect").value = "competitive";
     $("quickPlanBox").textContent = plan.shell_command;
-    $("quickPlanMeta").textContent = `CS2 Native Ready · ${plan.backend.toUpperCase()} · Prefix: ${plan.prefix.name}`;
+    const vacBadge = res.steam_in_prefix_launch ? "VAC All-Servers (Steam-in-Prefix)" : "Direct Mode";
+    $("quickPlanMeta").textContent = `CS2 ${vacBadge} · ${plan.backend.toUpperCase()} · Prefix: ${plan.prefix.name}`;
     switchTab("overview");
-    toast("🎯 CS2 готов к запуску! Префикс, конфиг и шейдеры настроены.");
+    toast("🎯 CS2 готов к запуску! Префикс, Steam LaunchOptions, конфиг и шейдеры настроены.");
     loadAllData();
   } catch (err) {
     toast(err.message);

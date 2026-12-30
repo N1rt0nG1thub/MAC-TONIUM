@@ -51,12 +51,12 @@ KNOWN_ANTICHEAT_PROFILES: Dict[str, Dict[str, object]] = {
     },
     "cs2": {
         "name": "VAC (Valve Anti-Cheat)",
-        "status": "partial",
+        "status": "supported",
         "offline_supported": True,
-        "summary": "CS 2 не использует ядерный античит уровня EAC, но под Wine/DXMT возможны ограничения VAC и просадки FPS.",
+        "summary": "CS 2 работает на официальных VAC-серверах и серверах сообщества при запуске через Windows Steam внутри префикса `cs2` (`mac-tonium cs2 --prepare --run`).",
         "recommendations": [
-            "Запускайте с режимом `-dx11` через DXMT (Apple Silicon) или DXVK (Hackintosh).",
-            "Перед первым запуском установите `vcrun2022` через `winetricks vcrun2022` и включите пресет `competitive`.",
+            "Для игры на всех серверах VAC запускайте через `mac-tonium cs2 --prepare --run` (Windows Steam внутри префикса `cs2` + `-dx11` + DXMT/DXVK).",
+            "MAC-TONIUM автоматически настраивает `vcrun2022`, `d3dcompiler_47`, `corefonts`, `mac_tonium.cfg` и пресет `competitive`.",
         ],
     },
     "elden-ring": {

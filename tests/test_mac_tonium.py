@@ -416,7 +416,7 @@ class V2TechnologyTests(unittest.TestCase):
         data = json.loads(buf.getvalue())
         self.assertEqual(data["matched_fix"], "cs2")
         self.assertEqual(data["recommended_backend"], "dxmt")
-        self.assertEqual(data["anticheat"]["status"], "partial")
+        self.assertEqual(data["anticheat"]["status"], "supported")
 
 
 class V24NewFeaturesTests(unittest.TestCase):
@@ -898,6 +898,31 @@ class V28CS2NativeTests(unittest.TestCase):
             self.assertEqual(code, 200)
             self.assertEqual(prep["plan"]["backend"], "dxvk")
             self.assertEqual(prep["plan"]["prefix"]["name"], "cs2")
+
+    def test_cs2_steam_in_prefix_vac_mode(self) -> None:
+        from mac_tonium.cs2 import CS2_PREFIX_NAME, prepare_cs2_launch
+        from mac_tonium.prefixes import create_prefix
+
+        with tempfile.TemporaryDirectory() as tmp:
+            paths = get_paths(tmp).ensure()
+            pfx = create_prefix(CS2_PREFIX_NAME, paths=paths)
+            steam_dir = Path(pfx.path) / "drive_c" / "Program Files (x86)" / "Steam"
+            steam_exe = steam_dir / "steam.exe"
+            steam_exe.parent.mkdir(parents=True, exist_ok=True)
+            steam_exe.write_bytes(b"MZ")
+            vdf = steam_dir / "userdata" / "12345" / "config" / "localconfig.vdf"
+            vdf.parent.mkdir(parents=True, exist_ok=True)
+            vdf.write_text('"UserLocalConfigStore"\n{\n\t"730"\n\t{\n\t}\n}\n', encoding="utf-8")
+
+            res = prepare_cs2_launch(mode="steam", install_deps=True, dry_run_deps=True, paths=paths, mock="apple-silicon")
+            self.assertTrue(res["steam_in_prefix_launch"])
+            self.assertIn("-applaunch", res["plan"]["command"])
+            self.assertIn("730", res["plan"]["command"])
+            self.assertEqual(res["plan"]["env"].get("SteamAppId"), "730")
+            self.assertEqual(res["plan"]["env"].get("WINEMAC_CAPTURE_CURSOR"), "1")
+            self.assertTrue(res["vdf_updated"])
+            self.assertIn("-dx11", vdf.read_text(encoding="utf-8"))
+            self.assertIsNotNone(res["deps"])
 
 
 if __name__ == "__main__":

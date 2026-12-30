@@ -231,6 +231,9 @@ class MacToniumAPI:
             return 200, prepare_cs2_launch(
                 cs2_path=payload.get("path") or None,
                 offline=bool(payload.get("offline", False)),
+                mode=str(payload.get("mode", "steam")),
+                install_deps=bool(payload.get("install_deps", False)),
+                dry_run_deps=bool(payload.get("dry_run_deps", True)),
                 paths=paths,
                 mock=mock,
             )

@@ -8,9 +8,13 @@
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
+  <div class="liquid-bg" aria-hidden="true">
+    <div class="liquid-orb orb-blue"></div>
+    <div class="liquid-orb orb-cyan"></div>
+    <div class="liquid-orb orb-purple"></div>
+    <div class="liquid-orb orb-indigo"></div>
+  </div>
   <canvas id="snowCanvas" class="snow-canvas"></canvas>
-  <div class="bg-orb orb-1"></div>
-  <div class="bg-orb orb-2"></div>
   <div class="bg-grid"></div>
 
   <div class="app-shell">
@@ -74,10 +78,11 @@
       </nav>
 
       <div class="sidebar-footer">
-        <div class="sidebar-status-row">
-          <div class="mode-pill" id="modeBadge">LIVE API</div>
-          <button class="btn-icon-glass" id="sidebarUpdateBtn" title="Проверить обновления MAC-TONIUM" aria-label="Обновить MAC-TONIUM">🔄</button>
-        </div>
+        <button class="btn-update-glass" id="sidebarUpdateBtn" title="Найти и скачать последнюю версию MAC-TONIUM">
+          <span>🔄</span>
+          <span data-i18n="update_client">Обновить MAC-TONIUM</span>
+        </button>
+        <div class="mode-pill" id="modeBadge">LIVE API</div>
         <div class="profile-switcher">
           <label for="profileSelect" data-i18n="sim_profile">Профиль железа</label>
           <select id="profileSelect">

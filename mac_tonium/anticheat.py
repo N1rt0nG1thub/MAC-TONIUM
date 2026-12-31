@@ -23,6 +23,8 @@ ANTICHEAT_SIGNATURES: Dict[str, tuple[str, str]] = {
     "beclient_x64.dll": ("BattlEye", "blocked"),
     "vgk.sys": ("Riot Vanguard", "blocked"),
     "vgc.exe": ("Riot Vanguard", "blocked"),
+    "ricochet": ("RICOCHET Anti-Cheat", "blocked"),
+    "randgrid.sys": ("RICOCHET Anti-Cheat", "blocked"),
     "xigncode": ("XIGNCODE3", "blocked"),
     "nprotect": ("nProtect GameGuard", "blocked"),
 }

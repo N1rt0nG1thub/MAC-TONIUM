@@ -112,6 +112,65 @@ def clear_shader_cache(game_id: Optional[str] = None, paths: Optional[Paths] = N
     return removed
 
 
+def inspect_shader_breakdown(paths: Optional[Paths] = None) -> Dict[str, Any]:
+    """Return shader cache size breakdown across DXMT, DXVK, and MoltenVK."""
+    root = get_shader_cache_root(paths)
+    dxmt_bytes = 0
+    dxvk_bytes = 0
+    mvk_bytes = 0
+    corrupt_count = 0
+    if root.exists():
+        for f in root.rglob("*"):
+            if not f.is_file() or f.is_symlink():
+                continue
+            try:
+                sz = f.stat().st_size
+            except OSError:
+                continue
+            if sz == 0:
+                corrupt_count += 1
+            low = f.name.lower()
+            if "dxvk" in low or low.endswith(".dxvk-cache"):
+                dxvk_bytes += sz
+            elif "mvk" in low or "molten" in low:
+                mvk_bytes += sz
+            else:
+                dxmt_bytes += sz
+    total = dxmt_bytes + dxvk_bytes + mvk_bytes
+    return {
+        "dxmt_mb": round(dxmt_bytes / (1024 * 1024), 2),
+        "dxvk_mb": round(dxvk_bytes / (1024 * 1024), 2),
+        "moltenvk_mb": round(mvk_bytes / (1024 * 1024), 2),
+        "total_mb": round(total / (1024 * 1024), 2),
+        "total_gb": round(total / (1024 * 1024 * 1024), 3),
+        "corrupt_files": corrupt_count,
+    }
+
+
+def clear_stale_shader_caches(max_age_days: int = 30, paths: Optional[Paths] = None) -> Dict[str, int]:
+    """Remove corrupt (0-byte) and stale shader cache files older than max_age_days."""
+    root = get_shader_cache_root(paths)
+    if not root.exists():
+        return {"removed_corrupt": 0, "removed_stale": 0}
+    cutoff = time.time() - (max_age_days * 86400)
+    removed_corrupt = 0
+    removed_stale = 0
+    for f in root.rglob("*"):
+        if not f.is_file() or f.is_symlink():
+            continue
+        try:
+            st = f.stat()
+            if st.st_size == 0:
+                f.unlink()
+                removed_corrupt += 1
+            elif st.st_mtime < cutoff:
+                f.unlink()
+                removed_stale += 1
+        except OSError:
+            pass
+    return {"removed_corrupt": removed_corrupt, "removed_stale": removed_stale}
+
+
 def export_shader_cache(
     output_archive: Path | str,
     game_id: Optional[str] = None,

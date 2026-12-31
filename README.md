@@ -7,7 +7,7 @@
 **Простой способ запускать Windows-игры на macOS (Apple Silicon / Intel) и Hackintosh**
 
 <p>
-  <a href="https://github.com/N1rt0nG1thub/MAC-TONIUM/releases/tag/v3.3.0"><img src="assets/badge-release.svg" alt="Release v3.3.0" /></a>
+  <a href="https://github.com/N1rt0nG1thub/MAC-TONIUM/releases/tag/v3.4.0"><img src="assets/badge-release.svg" alt="Release v3.4.0" /></a>
   <a href="#counter-strike-2-выделенный-профиль-запуска-в-mac-tonium"><img src="assets/badge-cs2.svg" alt="Counter-Strike 2 Wine + DXMT" /></a>
   <a href="https://github.com/N1rt0nG1thub/MAC-TONIUM"><img src="https://img.shields.io/badge/macOS-13%2B%20%7C%20Apple%20Silicon%20%26%20Intel-111827?logo=apple&logoColor=white" alt="macOS 13+" /></a>
   <a href="#особенности-для-hackintosh"><img src="https://img.shields.io/badge/Hackintosh-OpenCore%20Ready-f59e0b" alt="Hackintosh OpenCore Ready" /></a>
@@ -26,6 +26,28 @@
 </p>
 
 </div>
+
+---
+
+## Что нового в MAC-TONIUM v3.4.0
+
+1. **Умный интеллект и диагностика («Доктор игр»):**
+   - **Авто-детектор движка и API по `.exe`:** проверка PE-заголовков и соседних DLL (`UnityPlayer.dll`, `UE4`, `d3d11.dll`, `d3d12.dll`, `vulkan-1.dll`, `nvapi64.dll`) с автоподбором рантаймов и библиотек.
+   - **Crash Doctor:** при падении в первые 15 секунд парсит лог Wine и предлагает **кнопку «Исправить в 1 клик»** (например, доустановить `vcrun2015` + `vcrun2022` или `d3dcompiler_47`).
+   - **Anti-Cheat Guard:** проверка файлов на **EasyAntiCheat, BattlEye, Riot Vanguard, RICOCHET** до запуска с предложением `--cloud` или локального режима.
+   - **Авто-обложки и метаданные:** автоматический поиск обложек/баннеров игры при добавлении в библиотеку.
+2. **Продвинутая графика и апскейлинг:**
+   - **MetalFX из интерфейса:** выбор масштаба рендера (`Ultra Quality 77%`, `Quality 67%`, `Balanced 58%`, `Performance 50%`) для DirectX 11/12.
+   - **Frame Pacing 2.0:** гибкий ограничитель FPS (`30, 40, 60, 72, 90, 120, Unlimited`) на уровне бэкенда + переключатель **Retina HiDPI** и предупреждение о режиме энергосбережения / батарее.
+3. **Прокачка Liquid Glass HUD и телеметрии:**
+   - **3 режима оверлея по клавише `F9`** (или `⌘⇧F` / `Ctrl+Shift+F`): циклично **Мини** (только FPS) → **Стандарт** (FPS + Frametime + график) → **Про** (датчики температуры CPU/GPU, троттлинг, память в ГБ/%, потребление в Ваттах, активные рантаймы) → **Выкл**.
+   - **Бенчмарк-режим (60 сек) и CSV-лог:** кнопка записи замера в Pro-режиме HUD с расчётом **Avg FPS, 1% Low и 0.1% Low**.
+4. **Управление префиксами, кэшем и сохранениями:**
+   - **Снапшоты и откат префиксов** (`snapshot_prefix` / `restore_prefix_snapshot`), **разбивка шейдерного кэша** (DXMT / DXVK / MoltenVK) с очисткой битых/устаревших файлов, **Local Cloud Save** и кнопка **⏹ Kill Wine** (`wineserver -k`).
+5. **Периферия, звук и ввод:**
+   - **Центр геймпадов** (`DualSense / Xbox / Switch Pro` + `SDL_GAMECONTROLLERCONFIG`), **шутер-фикс мыши** (`Raw Input / Mouse Acceleration Off`) и **микшер аудио-устройств** с выбором частоты (`44.1 / 48 kHz`).
+6. **Сообщество, UI и экосистема:**
+   - **Community Hub** с тегами рецептов (`Идёт 60+ FPS на M1`, `Работает на Intel + AMD`, `Проверено в v3.4`), экспорт/импорт конфига в **`.mactonium`**, фильтры библиотеки и **интерактивный Changelog** при обновлении.
 
 ---
 

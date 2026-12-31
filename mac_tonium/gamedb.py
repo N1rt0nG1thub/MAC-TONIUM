@@ -55,6 +55,12 @@ class LibraryGame:
     rating: str = "unknown"
     fix_id: Optional[str] = None
     notes: str = ""
+    engine: str = ""
+    status_tag: str = "playable"  # ideal | playable | cloud
+    favorite: bool = False
+    playtime_hours: float = 0.0
+    cover_url: str = ""
+    tags: List[str] = field(default_factory=list)
 
     def to_dict(self) -> Dict[str, Any]:
         return asdict(self)

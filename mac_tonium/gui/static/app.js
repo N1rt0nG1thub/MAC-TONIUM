@@ -1143,16 +1143,20 @@ loadAllData().then(generatePlan);
   requestAnimationFrame(tick);
 })();
 
-// Liquid Glass FPS Overlay (Hotkey: F9 or Cmd+Shift+F / Ctrl+Shift+F)
+// Liquid Glass FPS Overlay (v3.4.0: F9 cycles Mini -> Standard -> Pro -> Off + 60s Benchmark CSV)
 (function initFpsOverlay() {
   const overlay = $("fpsOverlay");
   const toggleBtn = $("fpsOverlayToggleBtn");
   if (!overlay) return;
 
-  let visible = false;
+  const MODES = ["off", "mini", "standard", "pro"];
+  let modeIdx = 0;
   let frames = 0;
   let lastTick = performance.now();
   const history = new Array(18).fill(8.4);
+  let benchRecording = false;
+  let benchSamples = [];
+  let benchTimer = null;
 
   function updateBars() {
     const barsEl = $("hudFpsBars");
@@ -1165,35 +1169,96 @@ loadAllData().then(generatePlan);
       .join("");
   }
 
-  function setOverlayVisible(show) {
-    visible = Boolean(show);
-    overlay.hidden = !visible;
+  async function applyMode(mode) {
+    overlay.hidden = mode === "off";
+    overlay.classList.remove("mode-mini", "mode-pro");
+    if (mode === "mini") overlay.classList.add("mode-mini");
+    if (mode === "pro") overlay.classList.add("mode-pro");
+
+    if ($("hudModeLabel")) $("hudModeLabel").textContent = mode.toUpperCase();
+    if ($("hudProPanel")) $("hudProPanel").hidden = mode !== "pro";
     if (toggleBtn) {
-      toggleBtn.classList.toggle("btn-accent", visible);
-      toggleBtn.classList.toggle("btn-ghost", !visible);
+      const active = mode !== "off";
+      toggleBtn.classList.toggle("btn-accent", active);
+      toggleBtn.classList.toggle("btn-ghost", !active);
+      toggleBtn.textContent = active ? `📊 HUD: ${mode.toUpperCase()} (F9)` : "📊 HUD (F9)";
     }
-    if (visible) {
+    if (mode !== "off") {
       const p = state.status?.profile;
       if (p) {
         if ($("hudBackendVal")) $("hudBackendVal").textContent = (p.recommended_backend || "dxmt").toUpperCase();
         if ($("hudGpuVal")) $("hudGpuVal").textContent = p.primary_gpu?.metal_version?.toUpperCase() || "Metal 3";
       }
+      if (mode === "pro" && !state.demoMode) {
+        try {
+          const s = await apiFetch("/api/sensors");
+          const sens = s.sensors;
+          if (sens) {
+            if ($("hudTempVal")) $("hudTempVal").textContent = `${sens.cpu_temp_c}°C / ${sens.gpu_temp_c}°C`;
+            if ($("hudMemPowerVal")) $("hudMemPowerVal").textContent = `${sens.memory_used_gb} GB · ${sens.power_watts} W`;
+          }
+        } catch {}
+      }
       updateBars();
     }
   }
 
-  if (toggleBtn) {
-    toggleBtn.addEventListener("click", () => setOverlayVisible(!visible));
+  function cycleMode() {
+    modeIdx = (modeIdx + 1) % MODES.length;
+    const m = MODES[modeIdx];
+    applyMode(m);
+    toast(m === "off" ? "HUD скрыт" : `Liquid Glass HUD: ${m.toUpperCase()} (F9)`);
   }
+
+  if (toggleBtn) toggleBtn.addEventListener("click", cycleMode);
 
   window.addEventListener("keydown", (e) => {
     const isHotkey = e.key === "F9" || ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key.toLowerCase() === "f");
     if (isHotkey) {
       e.preventDefault();
-      setOverlayVisible(!visible);
-      toast(visible ? "Liquid Glass FPS оверлей включён (F9)" : "FPS оверлей скрыт");
+      cycleMode();
     }
   });
+
+  if ($("hudBenchBtn")) {
+    $("hudBenchBtn").addEventListener("click", () => {
+      if (benchRecording) return;
+      benchRecording = true;
+      benchSamples = [];
+      let secs = 60;
+      $("hudBenchBtn").disabled = true;
+      $("hudBenchStatus").textContent = `Запись замера: ${secs}с…`;
+      benchTimer = setInterval(async () => {
+        secs--;
+        if ($("hudBenchStatus")) $("hudBenchStatus").textContent = `Запись замера: ${secs}с… (${benchSamples.length} отсчётов)`;
+        if (secs <= 0) {
+          clearInterval(benchTimer);
+          benchRecording = false;
+          $("hudBenchBtn").disabled = false;
+          const samples = benchSamples.length ? benchSamples : [60];
+          try {
+            const res = state.demoMode
+              ? { summary: { avg_fps: 60, low_1_pct: 54, low_01_pct: 49, csv: "sample,fps,frametime_ms\n1,60,16.6\n" } }
+              : await apiFetch("/api/perf/benchmark-summary", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ fps_samples: samples }),
+                });
+            const sum = res.summary;
+            $("hudBenchStatus").textContent = `Avg: ${sum.avg_fps} | 1% Low: ${sum.low_1_pct} | 0.1% Low: ${sum.low_01_pct}`;
+            const blob = new Blob([sum.csv], { type: "text/csv" });
+            const a = document.createElement("a");
+            a.href = URL.createObjectURL(blob);
+            a.download = "mac-tonium-benchmark.csv";
+            a.click();
+            toast("Бенчмарк завершён! CSV сохранён.");
+          } catch (err) {
+            toast(`Ошибка замера: ${err.message}`);
+          }
+        }
+      }, 1000);
+    });
+  }
 
   // Draggable overlay
   const dragHandle = $("fpsOverlayDrag");
@@ -1220,7 +1285,8 @@ loadAllData().then(generatePlan);
     if (elapsed >= 500) {
       const fps = Math.round((frames * 1000) / elapsed);
       const ft = Math.max(4.2, Math.min(16.8, Number((1000 / Math.max(1, fps)).toFixed(1))));
-      if (visible) {
+      if (benchRecording) benchSamples.push(fps);
+      if (MODES[modeIdx] !== "off") {
         if ($("hudFpsVal")) $("hudFpsVal").textContent = String(fps);
         if ($("hudFrametimeVal")) $("hudFrametimeVal").textContent = `${ft} ms`;
         history.shift();
@@ -1235,7 +1301,112 @@ loadAllData().then(generatePlan);
   requestAnimationFrame(loop);
 })();
 
-// Client Self-Update Modal (Checks GitHub latest release & downloads)
+// v3.4.0: Kill Wine Button, Community Hub & Interactive Changelog
+if ($("killWineBtn")) {
+  $("killWineBtn").addEventListener("click", async () => {
+    if (state.demoMode) return toast("wineserver -k выполнен (Preview)");
+    try {
+      await apiFetch("/api/wine/kill", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({}),
+      });
+      toast("Все процессы Wine/Game остановлены (wineserver -k)");
+    } catch (err) {
+      toast(`Ошибка: ${err.message}`);
+    }
+  });
+}
+
+(function initCommunityHub() {
+  const grid = $("communityGrid");
+  if (!grid) return;
+
+  async function loadCommunity(tag = "all") {
+    try {
+      let recipes = [];
+      if (state.demoMode) {
+        recipes = [
+          { title: "Counter-Strike 2 — Low Latency (+14 FPS)", author: "MAC-TONIUM Team", backend: "dxmt", metalfx: "quality", tags: ["Идёт 60+ FPS на M1", "Проверено в v3.4"] },
+          { title: "Cyberpunk 2077 — Intel Mac + AMD Radeon Pro", author: "Hackintosh Community", backend: "dxmt", metalfx: "balanced", tags: ["Работает на Intel + AMD", "Проверено в v3.4"] },
+        ];
+      } else {
+        const res = await apiFetch(`/api/community/recipes?tag=${encodeURIComponent(tag)}`);
+        recipes = res.recipes || [];
+      }
+      grid.innerHTML = recipes
+        .map(
+          (r) => `
+          <div class="card">
+            <div class="card-head-row">
+              <strong>${r.title}</strong>
+              <span class="chip chip-ok">${(r.backend || "dxmt").toUpperCase()}</span>
+            </div>
+            <div class="muted small" style="margin:6px 0">Автор: ${r.author} · MetalFX: ${r.metalfx || "quality"}</div>
+            <div class="hero-badges">${(r.tags || []).map((t) => `<span class="chip">${t}</span>`).join("")}</div>
+          </div>`
+        )
+        .join("");
+    } catch {}
+  }
+
+  document.querySelectorAll("#communityTagFilters .pill").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll("#communityTagFilters .pill").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      loadCommunity(btn.dataset.tag || "all");
+    });
+  });
+
+  if ($("exportPresetBtn")) {
+    $("exportPresetBtn").addEventListener("click", async () => {
+      const payload = {
+        title: "My MAC-TONIUM Preset",
+        backend: $("setBackend")?.value || "auto",
+        preset: $("setPreset")?.value || "balanced",
+        metalfx: $("setMetalfx")?.value || "quality",
+        fps_limit: Number($("setFpsLimit")?.value || 0),
+      };
+      const res = state.demoMode
+        ? { content: JSON.stringify({ format: "mactonium-preset-v1", ...payload }, null, 2) }
+        : await apiFetch("/api/community/export", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
+          });
+      const blob = new Blob([res.content], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "preset.mactonium";
+      a.click();
+      toast("Пресет экспортирован в preset.mactonium!");
+    });
+  }
+
+  if ($("importPresetInput")) {
+    $("importPresetInput").addEventListener("change", async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const text = await file.text();
+      try {
+        const res = state.demoMode
+          ? { preset: JSON.parse(text) }
+          : await apiFetch("/api/community/import", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ content: text }),
+            });
+        toast(`Импортирован пресет: ${res.preset.title || file.name}`);
+      } catch (err) {
+        toast(`Ошибка импорта: ${err.message}`);
+      }
+    });
+  }
+
+  loadCommunity();
+})();
+
+// Client Self-Update Modal (Checks GitHub latest release, shows Changelog & downloads)
 (function initSelfUpdater() {
   const modal = $("selfUpdateModal");
   const openBtn = $("sidebarUpdateBtn");
@@ -1257,9 +1428,10 @@ loadAllData().then(generatePlan);
         const resp = await fetch("https://api.github.com/repos/N1rt0nG1thub/MAC-TONIUM/releases/latest");
         const data = await resp.json();
         info = {
-          current_version: "3.3.0",
-          latest_version: (data.tag_name || "v3.3.0").replace(/^v/i, ""),
+          current_version: "3.4.0",
+          latest_version: (data.tag_name || "v3.4.0").replace(/^v/i, ""),
           release_name: data.name || "MAC-TONIUM",
+          release_notes: data.body || "",
           asset_name: data.assets?.[0]?.name || "MAC-TONIUM.zip",
           download_url: data.assets?.[0]?.browser_download_url || data.zipball_url,
           update_available: false,
@@ -1268,13 +1440,18 @@ loadAllData().then(generatePlan);
         const res = await apiFetch("/api/self-update/check");
         info = res.update;
       }
+      const notesHtml = (info.release_notes || "Нет описания изменений.")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;");
       bodyEl.innerHTML = `
         <div class="stat-card" style="margin-bottom:10px">
           <div class="stat-label">Текущая версия → Последняя на GitHub</div>
           <div class="stat-value" style="font-size:18px">v${info.current_version} → v${info.latest_version}</div>
           <div class="muted small" style="margin-top:4px">${info.release_name}</div>
         </div>
-        <div class="muted small">Файл для скачивания: <code>${info.asset_name}</code></div>
+        <div class="muted small" style="margin-bottom:6px">Список изменений (Changelog):</div>
+        <div class="changelog-box">${notesHtml}</div>
+        <div class="muted small" style="margin-top:8px">Файл для скачивания: <code>${info.asset_name}</code></div>
       `;
       dlBtn.disabled = false;
       dlBtn.onclick = async () => {

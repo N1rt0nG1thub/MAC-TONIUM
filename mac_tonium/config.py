@@ -93,11 +93,15 @@ class Config:
     avx_emulate: bool = True
     retina_mode: bool = False
     fsr_enabled: bool = False
+    metalfx_quality: str = "quality"  # off | ultra_quality | quality | balanced | performance
     fps_boost: bool = True
     hud_mode: str = "off"  # off | minimal | full
     hdr_enabled: bool = False
     vsync_mode: str = "auto"  # auto | on | off
     autofix_wasd: bool = True
+    mouse_accel_off: bool = True
+    audio_device: str = "auto"
+    audio_sample_rate: int = 48000
     autofix_fullscreen: bool = True
     autofix_video: bool = True
     autofix_upscaling: bool = True

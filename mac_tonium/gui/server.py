@@ -14,29 +14,47 @@ from typing import Any, Dict, Optional
 from urllib.parse import parse_qs, urlparse
 
 from .. import __app_name__, __version__
+from ..community import export_mactonium_preset, get_community_recipes, import_mactonium_preset
 from ..config import Config, get_paths, load_config, save_config
 from ..cs2 import check_cs2_readiness, prepare_cs2_launch
 from ..fortnite import check_fortnite_readiness, prepare_fortnite_launch
 from ..diagnostics import analyze_log_text, build_diagnostic_report, format_report_markdown
-from ..fps_boost import compute_vram_mb, get_performance_telemetry, run_performance_benchmark
+from ..fps_boost import (
+    compute_benchmark_summary,
+    compute_vram_mb,
+    get_performance_telemetry,
+    get_system_sensors,
+    run_performance_benchmark,
+)
+from ..game_doctor import apply_crash_autofix, diagnose_crash, fetch_game_metadata, inspect_game_executable
 from ..gamedb import BUILTIN_FIXES, add_game, get_all_fixes, load_library, remove_game, search_fixes
 from ..hardware import detect_system
 from ..launcher import prepare_launch
+from ..peripherals import build_sdl_controller_config, list_audio_devices
 from ..prefixes import (
     clone_prefix,
     create_prefix,
     delete_prefix,
+    list_prefix_snapshots,
     list_prefixes,
     optimize_prefix,
     prefix_size_mb,
+    restore_prefix_snapshot,
+    snapshot_prefix,
 )
 from ..runtimes import RUNTIME_MANIFEST, discover_runtimes
 from ..saves import backup_saves, restore_saves
 from ..scanners import import_discovered_games, scan_folder, scan_heroic_library, scan_steam_library
 from ..setup_wizard import check_self_update, download_latest_release
-from ..shaders import clear_shader_cache, inspect_shader_caches, prewarm_shader_cache
+from ..shaders import (
+    clear_shader_cache,
+    clear_stale_shader_caches,
+    inspect_shader_breakdown,
+    inspect_shader_caches,
+    prewarm_shader_cache,
+)
 from ..tuning import list_tuning_presets
-from ..wine_manager import LIBRARY_CATALOG, SILENT_WINETRICKS_PRESETS
+from ..wine_manager import LIBRARY_CATALOG, SILENT_WINETRICKS_PRESETS, run_wine_tool
 
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
@@ -122,6 +140,24 @@ class MacToniumAPI:
         if path == "/api/self-update/check":
             repo = (query.get("repo") or ["N1rt0nG1thub/MAC-TONIUM"])[0]
             return 200, {"update": check_self_update(repo=repo)}
+
+        if path == "/api/sensors":
+            profile = detect_system(mock=mock)
+            return 200, {"sensors": get_system_sensors(profile)}
+
+        if path == "/api/shaders/breakdown":
+            return 200, {"breakdown": inspect_shader_breakdown(paths)}
+
+        if path == "/api/audio/devices":
+            return 200, {"devices": list_audio_devices()}
+
+        if path == "/api/community/recipes":
+            tag = (query.get("tag") or [""])[0]
+            return 200, {"recipes": get_community_recipes(tag)}
+
+        if path == "/api/prefixes/snapshots":
+            name = (query.get("name") or [config.default_prefix])[0]
+            return 200, {"snapshots": list_prefix_snapshots(name, paths)}
 
         if path == "/api/dashboard":
             profile = detect_system(mock=mock)
@@ -251,6 +287,58 @@ class MacToniumAPI:
             repo = str(payload.get("repo") or "N1rt0nG1thub/MAC-TONIUM")
             dry_run = bool(payload.get("dry_run", False))
             return 200, {"update": download_latest_release(repo=repo, paths=paths, dry_run=dry_run)}
+
+        if path == "/api/doctor/inspect":
+            exe_path = str(payload.get("exe_path") or "").strip()
+            if not exe_path:
+                return 400, {"error": "exe_path is required"}
+            inspect_res = inspect_game_executable(exe_path)
+            meta_res = fetch_game_metadata(exe_path, online=bool(payload.get("online", False)))
+            return 200, {"inspection": inspect_res, "metadata": meta_res}
+
+        if path == "/api/doctor/crash":
+            log_text = str(payload.get("log_text") or "")
+            runtime_sec = float(payload.get("runtime_seconds") or 0.0)
+            prefix_name = str(payload.get("prefix") or config.default_prefix)
+            return 200, {"crash": diagnose_crash(log_text, runtime_sec, prefix_name)}
+
+        if path == "/api/doctor/autofix":
+            code = str(payload.get("code") or "").strip()
+            prefix_name = str(payload.get("prefix") or config.default_prefix)
+            dry_run = bool(payload.get("dry_run", False))
+            return 200, {"autofix": apply_crash_autofix(code, prefix_name, paths=paths, dry_run=dry_run)}
+
+        if path == "/api/perf/benchmark-summary":
+            samples = payload.get("fps_samples") or []
+            return 200, {"summary": compute_benchmark_summary(samples)}
+
+        if path == "/api/prefixes/snapshot":
+            name = str(payload.get("name") or config.default_prefix)
+            label = str(payload.get("label") or "clean")
+            return 201, {"snapshot": snapshot_prefix(name, label=label, paths=paths)}
+
+        if path == "/api/prefixes/restore-snapshot":
+            name = str(payload.get("name") or config.default_prefix)
+            snap_id = str(payload.get("snapshot_id") or "").strip()
+            if not snap_id:
+                return 400, {"error": "snapshot_id is required"}
+            return 200, {"restore": restore_prefix_snapshot(name, snap_id, paths=paths)}
+
+        if path == "/api/shaders/clean-stale":
+            days = int(payload.get("max_age_days") or 30)
+            return 200, {"cleaned": clear_stale_shader_caches(max_age_days=days, paths=paths)}
+
+        if path == "/api/wine/kill":
+            prefix_name = str(payload.get("prefix") or config.default_prefix)
+            dry_run = bool(payload.get("dry_run", False))
+            return 200, {"killed": run_wine_tool("kill", prefix_name=prefix_name, paths=paths, config=config, dry_run=dry_run)}
+
+        if path == "/api/community/export":
+            return 200, {"content": export_mactonium_preset(payload)}
+
+        if path == "/api/community/import":
+            raw = str(payload.get("content") or "")
+            return 200, {"preset": import_mactonium_preset(raw)}
 
         if path == "/api/cs2/prepare":
             return 200, prepare_cs2_launch(

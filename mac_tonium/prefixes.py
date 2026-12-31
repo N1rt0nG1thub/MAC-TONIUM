@@ -277,6 +277,61 @@ def delete_prefix(name: str, paths: Optional[Paths] = None) -> bool:
     return True
 
 
+def snapshot_prefix(
+    name: str,
+    label: str = "clean",
+    paths: Optional[Paths] = None,
+) -> Dict[str, Any]:
+    """Create a fast snapshot of a prefix before installing heavy libs or mods."""
+    paths = (paths or get_paths()).ensure()
+    safe_name = sanitize_prefix_name(name)
+    src_dir = get_prefix_dir(safe_name, paths)
+    if not src_dir.exists():
+        raise FileNotFoundError(f"Префикс '{safe_name}' не найден.")
+    snap_root = paths.data_dir / "snapshots" / safe_name
+    snap_root.mkdir(parents=True, exist_ok=True)
+    ts = time.strftime("%Y%m%d-%H%M%S")
+    safe_label = sanitize_prefix_name(label) or "snap"
+    snap_id = f"{ts}-{safe_label}"
+    snap_dir = snap_root / snap_id
+    if not _apfs_clone_dir(src_dir, snap_dir):
+        shutil.copytree(src_dir, snap_dir, symlinks=True)
+    return {"prefix": safe_name, "snapshot_id": snap_id, "path": str(snap_dir)}
+
+
+def list_prefix_snapshots(name: str, paths: Optional[Paths] = None) -> List[Dict[str, str]]:
+    """List available snapshots for a prefix."""
+    paths = paths or get_paths()
+    safe_name = sanitize_prefix_name(name)
+    snap_root = paths.data_dir / "snapshots" / safe_name
+    if not snap_root.exists():
+        return []
+    return [
+        {"snapshot_id": d.name, "path": str(d)}
+        for d in sorted(snap_root.iterdir(), reverse=True)
+        if d.is_dir()
+    ]
+
+
+def restore_prefix_snapshot(
+    name: str,
+    snapshot_id: str,
+    paths: Optional[Paths] = None,
+) -> Dict[str, Any]:
+    """Restore a prefix from a previously saved snapshot."""
+    paths = (paths or get_paths()).ensure()
+    safe_name = sanitize_prefix_name(name)
+    snap_dir = paths.data_dir / "snapshots" / safe_name / snapshot_id
+    if not snap_dir.exists():
+        raise FileNotFoundError(f"Снапшот '{snapshot_id}' не найден.")
+    target_dir = get_prefix_dir(safe_name, paths)
+    if target_dir.exists():
+        shutil.rmtree(target_dir)
+    if not _apfs_clone_dir(snap_dir, target_dir):
+        shutil.copytree(snap_dir, target_dir, symlinks=True)
+    return {"prefix": safe_name, "snapshot_id": snapshot_id, "status": "restored"}
+
+
 def prefix_size_mb(name: str, paths: Optional[Paths] = None) -> float:
     prefix_dir = get_prefix_dir(name, paths)
     if not prefix_dir.exists():

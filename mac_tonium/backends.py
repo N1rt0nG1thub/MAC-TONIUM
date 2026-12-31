@@ -9,7 +9,7 @@ from typing import Dict, List, Optional, Tuple
 
 from .autofix import apply_common_autofixes
 from .config import Config, Paths, bool_env
-from .fps_boost import apply_fps_boost
+from .fps_boost import apply_fps_boost, apply_metalfx_env
 from .hardware import SystemProfile
 from .runtimes import RuntimeComponent
 from .shaders import build_shader_cache_env
@@ -249,9 +249,20 @@ def build_launch_env(
     fps_cap = config.fps_limit or preset.fps_limit
     apply_fps_cap_env(env, selected, fps_cap)
 
-    # Retina HiDPI hint
+    # Retina HiDPI & MetalFX upscaling (v3.4.0)
     retina = bool_env("MACTONIUM_RETINA", config.retina_mode) if base_env is None else config.retina_mode
     env["MACTONIUM_RETINA_MODE"] = "1" if retina else "0"
+    env["WINEMAC_RETINA_MODE"] = "1" if retina else "0"
+    apply_metalfx_env(env, getattr(config, "metalfx_quality", "quality"))
+
+    # Mouse raw input / accel off & audio device/sample rate (v3.4.0)
+    if getattr(config, "mouse_accel_off", True):
+        env.setdefault("WINEMAC_CAPTURE_CURSOR", "1")
+        env.setdefault("MACTONIUM_MOUSE_RAW_INPUT", "1")
+        env.setdefault("MACTONIUM_DISABLE_MOUSE_ACCEL", "1")
+    if getattr(config, "audio_device", "auto") != "auto":
+        env["MACTONIUM_AUDIO_DEVICE"] = str(config.audio_device)
+    env["WINE_COREAUDIO_SAMPLERATE"] = str(getattr(config, "audio_sample_rate", 48000))
 
     # DLL override merging: global -> backend -> game
     dll_overrides: Dict[str, str] = parse_dll_overrides(config.dll_overrides_global)

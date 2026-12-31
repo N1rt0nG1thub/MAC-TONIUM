@@ -1097,7 +1097,7 @@ class V33ReleaseFeaturesTests(unittest.TestCase):
         from mac_tonium.runtimes import RUNTIME_MANIFEST, STABILITY_RUNTIMES, discover_runtimes
         from mac_tonium.wine_manager import LIBRARY_CATALOG, SILENT_WINETRICKS_PRESETS
 
-        self.assertEqual(__version__, "3.3.0")
+        self.assertGreaterEqual(tuple(int(x) for x in __version__.split(".")), (3, 3, 0))
         self.assertEqual(len(STABILITY_RUNTIMES), 30)
         self.assertGreaterEqual(len(RUNTIME_MANIFEST), 38)
         self.assertEqual(len(SILENT_WINETRICKS_PRESETS), 19)
@@ -1157,26 +1157,26 @@ class V33ReleaseFeaturesTests(unittest.TestCase):
         from mac_tonium.setup_wizard import check_self_update, download_latest_release
 
         fake_release = {
-            "tag_name": "v3.4.0",
-            "name": "MAC-TONIUM v3.4.0",
+            "tag_name": "v3.5.0",
+            "name": "MAC-TONIUM v3.5.0",
             "body": "Test release",
-            "html_url": "https://github.com/N1rt0nG1thub/MAC-TONIUM/releases/tag/v3.4.0",
+            "html_url": "https://github.com/N1rt0nG1thub/MAC-TONIUM/releases/tag/v3.5.0",
             "assets": [
                 {
-                    "name": "MAC-TONIUM-v3.4.0.zip",
-                    "browser_download_url": "https://github.com/N1rt0nG1thub/MAC-TONIUM/releases/download/v3.4.0/MAC-TONIUM-v3.4.0.zip",
+                    "name": "MAC-TONIUM-v3.5.0.zip",
+                    "browser_download_url": "https://github.com/N1rt0nG1thub/MAC-TONIUM/releases/download/v3.5.0/MAC-TONIUM-v3.5.0.zip",
                 }
             ],
         }
         info = check_self_update(release_data=fake_release)
         self.assertTrue(info["update_available"])
-        self.assertEqual(info["latest_version"], "3.4.0")
+        self.assertEqual(info["latest_version"], "3.5.0")
 
         with tempfile.TemporaryDirectory() as tmp:
             paths = get_paths(tmp).ensure()
             dl = download_latest_release(paths=paths, dry_run=True, release_data=fake_release)
             self.assertEqual(dl["status"], "planned")
-            self.assertTrue(dl["download_path"].endswith("MAC-TONIUM-v3.4.0.zip"))
+            self.assertTrue(dl["download_path"].endswith("MAC-TONIUM-v3.5.0.zip"))
 
             api = MacToniumAPI(mock="apple-silicon", base_dir=Path(tmp))
             code, libs = api.handle_get("/api/libraries", {})
@@ -1187,7 +1187,115 @@ class V33ReleaseFeaturesTests(unittest.TestCase):
         self.assertIn("snowCanvas", html)
         self.assertIn("fpsOverlay", html)
         self.assertIn("sidebarUpdateBtn", html)
-        self.assertIn("v3.3.0", html)
+        self.assertIn("v3.4.0", html)
+
+
+class V34GameDoctorAndEcosystemTests(unittest.TestCase):
+    def test_game_doctor_crash_anticheat_and_metadata(self) -> None:
+        from mac_tonium import __version__
+        from mac_tonium.anticheat import ANTICHEAT_SIGNATURES
+        from mac_tonium.game_doctor import (
+            apply_crash_autofix,
+            diagnose_crash,
+            fetch_game_metadata,
+            inspect_game_executable,
+        )
+
+        self.assertEqual(__version__, "3.4.0")
+        self.assertIn("ricochet", ANTICHEAT_SIGNATURES)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            paths = get_paths(tmp).ensure()
+            game_dir = Path(tmp) / "MyUnityGame"
+            game_dir.mkdir(parents=True)
+            exe = game_dir / "game.exe"
+            exe.write_bytes(b"MZ" + b"\x00" * 64)
+            (game_dir / "UnityPlayer.dll").write_bytes(b"MZ")
+            (game_dir / "d3d11.dll").write_bytes(b"MZ")
+            (game_dir / "nvapi64.dll").write_bytes(b"MZ")
+
+            info = inspect_game_executable(exe)
+            self.assertEqual(info["engine"], "Unity")
+            self.assertIn("UnityPlayer.dll", info["neighbor_dlls"])
+            self.assertEqual(info["dll_overrides"].get("nvapi64"), "disabled")
+
+            crash = diagnose_crash("err:module:import_dll Library MSVCP140.dll not found", runtime_seconds=5.0)
+            self.assertTrue(crash["early_crash"])
+            self.assertGreaterEqual(crash["issue_count"], 1)
+            self.assertIsNotNone(crash["diagnoses"][0]["one_click"])
+
+            fix = apply_crash_autofix("MISSING_VCRUN", prefix_name="default", paths=paths, dry_run=True)
+            self.assertEqual(fix["status"], "planned")
+
+            meta = fetch_game_metadata(exe, online=False)
+            self.assertEqual(meta["source"], "local")
+            self.assertEqual(meta["title"], "game")
+
+    def test_metalfx_sensors_benchmark_snapshots_and_peripherals(self) -> None:
+        from mac_tonium.community import export_mactonium_preset, get_community_recipes, import_mactonium_preset
+        from mac_tonium.fps_boost import (
+            METALFX_QUALITY_SCALES,
+            apply_metalfx_env,
+            compute_benchmark_summary,
+            get_system_sensors,
+        )
+        from mac_tonium.gui.server import MacToniumAPI
+        from mac_tonium.hardware import detect_system
+        from mac_tonium.peripherals import build_mouse_shooter_env, build_sdl_controller_config, list_audio_devices
+        from mac_tonium.prefixes import create_prefix, list_prefix_snapshots, restore_prefix_snapshot, snapshot_prefix
+        from mac_tonium.shaders import clear_stale_shader_caches, inspect_shader_breakdown
+
+        self.assertEqual(METALFX_QUALITY_SCALES["ultra_quality"], 0.77)
+        self.assertEqual(METALFX_QUALITY_SCALES["performance"], 0.50)
+
+        env: dict = {}
+        apply_metalfx_env(env, "balanced")
+        self.assertEqual(env["MTL_ENABLE_METALFX"], "1")
+        self.assertEqual(env["MACTONIUM_METALFX_SCALE"], "0.58")
+
+        sensors = get_system_sensors(detect_system(mock="apple-silicon"))
+        self.assertIn("cpu_temp_c", sensors)
+        self.assertIn("power_watts", sensors)
+        self.assertIn("memory_percent", sensors)
+
+        bench = compute_benchmark_summary([60.0, 62.0, 58.0, 45.0, 61.0])
+        self.assertEqual(bench["samples"], 5)
+        self.assertGreater(bench["avg_fps"], 50.0)
+        self.assertIn("sample,fps,frametime_ms", bench["csv"])
+
+        ctrl = build_sdl_controller_config("dualsense")
+        self.assertIn("SDL_GAMECONTROLLERCONFIG", ctrl)
+        self.assertGreaterEqual(len(list_audio_devices()), 1)
+        self.assertEqual(build_mouse_shooter_env(True)["MACTONIUM_DISABLE_MOUSE_ACCEL"], "1")
+
+        recipes = get_community_recipes("M1")
+        self.assertGreaterEqual(len(recipes), 1)
+        exported = export_mactonium_preset({"title": "CS2", "backend": "dxmt"})
+        imported = import_mactonium_preset(exported)
+        self.assertEqual(imported["title"], "CS2")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            paths = get_paths(tmp).ensure()
+            create_prefix("testsnap", paths=paths)
+            snap = snapshot_prefix("testsnap", label="clean", paths=paths)
+            snaps = list_prefix_snapshots("testsnap", paths=paths)
+            self.assertEqual(len(snaps), 1)
+            res_snap = restore_prefix_snapshot("testsnap", snap["snapshot_id"], paths=paths)
+            self.assertEqual(res_snap["status"], "restored")
+
+            sh_dir = paths.cache_dir / "shaders" / "g1"
+            sh_dir.mkdir(parents=True, exist_ok=True)
+            (sh_dir / "corrupt.dxvk-cache").write_bytes(b"")
+            bd = inspect_shader_breakdown(paths)
+            self.assertEqual(bd["corrupt_files"], 1)
+            cleaned = clear_stale_shader_caches(paths=paths)
+            self.assertEqual(cleaned["removed_corrupt"], 1)
+
+            api = MacToniumAPI(mock="apple-silicon", base_dir=Path(tmp))
+            self.assertEqual(api.handle_get("/api/sensors", {})[0], 200)
+            self.assertEqual(api.handle_get("/api/shaders/breakdown", {})[0], 200)
+            self.assertEqual(api.handle_get("/api/audio/devices", {})[0], 200)
+            self.assertEqual(api.handle_get("/api/community/recipes", {})[0], 200)
 
 
 if __name__ == "__main__":

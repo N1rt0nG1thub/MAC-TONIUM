@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>MAC-TONIUM v3.3.0 — Liquid Glass Native App для macOS и Hackintosh</title>
+  <title>MAC-TONIUM v3.4.0 — Liquid Glass Native App для macOS и Hackintosh</title>
   <link rel="icon" type="image/png" href="logo.png" />
   <link rel="stylesheet" href="style.css" />
 </head>
@@ -63,6 +63,11 @@
           <span class="nav-dot"></span>
           <span data-i18n="nav_diagnostics">Диагностика</span>
         </button>
+        <button class="nav-item" data-tab="community">
+          <span class="nav-dot"></span>
+          <span>Community Hub</span>
+          <span class="nav-badge">NEW</span>
+        </button>
         <button class="nav-item" data-tab="settings">
           <span class="nav-dot"></span>
           <span data-i18n="nav_settings">Настройки</span>
@@ -100,9 +105,10 @@
           <p id="pageSubtitle" class="muted">Слой совместимости Windows-игр для macOS (Apple Silicon / Intel) и Hackintosh</p>
         </div>
         <div class="topbar-actions">
-          <span class="chip chip-version" id="versionChip">v3.3.0</span>
+          <span class="chip chip-version" id="versionChip">v3.4.0</span>
           <button class="btn btn-ghost btn-sm" id="snowToggleBtn" title="Включить/выключить снежок в интерфейсе">❄️ Снег</button>
-          <button class="btn btn-ghost btn-sm" id="fpsOverlayToggleBtn" title="Liquid Glass FPS Оверлей (клавиша F9)">📊 FPS (F9)</button>
+          <button class="btn btn-ghost btn-sm" id="fpsOverlayToggleBtn" title="Liquid Glass FPS Оверлей (клавиша F9 — Мини / Стандарт / Про)">📊 HUD (F9)</button>
+          <button class="btn btn-danger btn-sm" id="killWineBtn" title="Убить зависший Wine / Game (wineserver -k)">⏹ Kill Wine</button>
           <button class="btn btn-ghost" id="prepareCs2Btn" title="Нативная подготовка Counter-Strike 2 (+14 FPS)">🎯 CS2</button>
           <button class="btn btn-ghost" id="prepareFortniteBtn" title="Нативная подготовка Fortnite (UE5)">🛡 Fortnite</button>
           <button class="btn btn-accent" id="quickOptimizeBtn" data-i18n="quick_optimize">⚡ Ускорить</button>
@@ -200,7 +206,14 @@
       <!-- Library Tab -->
       <section class="tab-panel" id="tab-library">
         <div class="section-bar">
-          <p class="muted" data-i18n="library_desc">Ваши добавленные Windows-игры с автоматическими фиксами из базы MAC-TONIUM.</p>
+          <input type="text" id="librarySearchInput" class="search-input" placeholder="Поиск по играм, движку или тегам…" />
+          <div class="filter-pills" id="libraryStatusFilters">
+            <button class="pill active" data-status="all">Все</button>
+            <button class="pill" data-status="ideal">Идеально</button>
+            <button class="pill" data-status="playable">Играбельно</button>
+            <button class="pill" data-status="cloud">Облако</button>
+            <button class="pill" data-status="favorite">★ Избранное</button>
+          </div>
         </div>
         <div class="card-grid" id="gamesGrid"></div>
       </section>
@@ -296,6 +309,26 @@
         </div>
       </section>
 
+      <!-- Community Hub Tab (v3.4.0) -->
+      <section class="tab-panel" id="tab-community">
+        <div class="section-bar">
+          <div class="filter-pills" id="communityTagFilters">
+            <button class="pill active" data-tag="all">Все рецепты</button>
+            <button class="pill" data-tag="M1">Идёт 60+ FPS на M1</button>
+            <button class="pill" data-tag="Intel + AMD">Работает на Intel + AMD</button>
+            <button class="pill" data-tag="v3.4">Проверено в v3.4</button>
+          </div>
+          <div class="form-row">
+            <button class="btn btn-accent btn-sm" id="exportPresetBtn">📤 Поделиться пресетом (.mactonium)</button>
+            <label class="btn btn-ghost btn-sm" style="cursor:pointer">
+              📥 Импорт .mactonium
+              <input type="file" id="importPresetInput" accept=".mactonium,.json" hidden />
+            </label>
+          </div>
+        </div>
+        <div class="card-grid" id="communityGrid"></div>
+      </section>
+
       <!-- Settings Tab -->
       <section class="tab-panel" id="tab-settings">
         <div class="two-col">
@@ -374,13 +407,45 @@
                 </select>
               </label>
               <label class="setting-item">
-                <span>Лимит FPS</span>
+                <span>Лимит FPS (Frame Pacing 2.0)</span>
                 <select id="setFpsLimit">
-                  <option value="0">Без лимита</option>
+                  <option value="0">Unlimited</option>
                   <option value="30">30 FPS</option>
+                  <option value="40">40 FPS</option>
                   <option value="60">60 FPS</option>
+                  <option value="72">72 FPS</option>
+                  <option value="90">90 FPS</option>
                   <option value="120">120 FPS</option>
-                  <option value="144">144 FPS</option>
+                </select>
+              </label>
+              <label class="setting-item">
+                <span>MetalFX Upscaling (DX11/DX12)</span>
+                <select id="setMetalfx">
+                  <option value="ultra_quality">Ultra Quality (77%)</option>
+                  <option value="quality">Quality (67%)</option>
+                  <option value="balanced">Balanced (58%)</option>
+                  <option value="performance">Performance (50%)</option>
+                  <option value="off">Off</option>
+                </select>
+              </label>
+              <label class="setting-item">
+                <span>Шутер-фикс мыши (Raw Input / Accel Off)</span>
+                <input type="checkbox" id="setMouseAccelOff" class="toggle" checked />
+              </label>
+              <label class="setting-item">
+                <span>Аудио-вывод префикса</span>
+                <select id="setAudioDevice">
+                  <option value="auto">Системный по умолчанию</option>
+                  <option value="macbook-speakers">MacBook Pro Speakers</option>
+                  <option value="airpods-pro">AirPods Pro</option>
+                  <option value="usb-dac">USB Audio Interface</option>
+                </select>
+              </label>
+              <label class="setting-item">
+                <span>Частота дискретизации (Audio)</span>
+                <select id="setAudioRate">
+                  <option value="48000">48 kHz (Рекомендуется)</option>
+                  <option value="44100">44.1 kHz</option>
                 </select>
               </label>
             </div>
@@ -484,10 +549,10 @@
     </div>
   </div>
 
-  <!-- Liquid Glass FPS Overlay (Hotkey: F9 / Cmd+Shift+F) -->
+  <!-- Liquid Glass FPS Overlay (Hotkey: F9 cycles Mini -> Standard -> Pro -> Off) -->
   <div class="fps-overlay" id="fpsOverlay" hidden>
     <div class="fps-overlay-head" id="fpsOverlayDrag">
-      <span class="fps-overlay-title">✦ MAC-TONIUM HUD</span>
+      <span class="fps-overlay-title">✦ MAC-TONIUM HUD <small id="hudModeLabel">STD</small></span>
       <span class="fps-overlay-kbd">F9</span>
     </div>
     <div class="fps-overlay-main">
@@ -495,13 +560,20 @@
         <span class="fps-value" id="hudFpsVal">60</span>
         <span class="fps-unit">FPS</span>
       </div>
-      <div class="fps-metrics">
+      <div class="fps-metrics" id="hudStdMetrics">
         <div class="fps-metric-row"><span>Frametime</span><strong id="hudFrametimeVal">8.4 ms</strong></div>
         <div class="fps-metric-row"><span>Backend</span><strong id="hudBackendVal">DXMT</strong></div>
         <div class="fps-metric-row"><span>GPU</span><strong id="hudGpuVal">Metal 3</strong></div>
       </div>
     </div>
     <div class="fps-bars" id="hudFpsBars"></div>
+    <div class="fps-pro-panel" id="hudProPanel" hidden>
+      <div class="fps-metric-row"><span>CPU / GPU</span><strong id="hudTempVal">58°C / 55°C</strong></div>
+      <div class="fps-metric-row"><span>RAM / Power</span><strong id="hudMemPowerVal">12.4 GB · 18.4 W</strong></div>
+      <div class="fps-metric-row"><span>Runtimes</span><strong id="hudRuntimesVal">DXMT · MSync</strong></div>
+      <button class="btn btn-accent btn-sm" id="hudBenchBtn" style="width:100%;margin-top:6px">⏱ Записать замер (60 сек)</button>
+      <div class="muted small" id="hudBenchStatus" style="margin-top:4px"></div>
+    </div>
   </div>
 
   <div class="toast" id="toast" hidden></div>

@@ -33,8 +33,10 @@ from ..prefixes import (
 from ..runtimes import RUNTIME_MANIFEST, discover_runtimes
 from ..saves import backup_saves, restore_saves
 from ..scanners import import_discovered_games, scan_folder, scan_heroic_library, scan_steam_library
+from ..setup_wizard import check_self_update, download_latest_release
 from ..shaders import clear_shader_cache, inspect_shader_caches, prewarm_shader_cache
 from ..tuning import list_tuning_presets
+from ..wine_manager import LIBRARY_CATALOG, SILENT_WINETRICKS_PRESETS
 
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
@@ -108,6 +110,18 @@ class MacToniumAPI:
         if path == "/api/fortnite/status":
             fn_path = (query.get("path") or [None])[0]
             return 200, {"fortnite": check_fortnite_readiness(fortnite_path=fn_path, paths=paths, mock=mock)}
+
+        if path == "/api/libraries":
+            return 200, {
+                "libraries": [
+                    {"id": lib_id, **LIBRARY_CATALOG.get(lib_id, {"category": "Runtime", "note": ""})}
+                    for lib_id in SILENT_WINETRICKS_PRESETS
+                ]
+            }
+
+        if path == "/api/self-update/check":
+            repo = (query.get("repo") or ["N1rt0nG1thub/MAC-TONIUM"])[0]
+            return 200, {"update": check_self_update(repo=repo)}
 
         if path == "/api/dashboard":
             profile = detect_system(mock=mock)
@@ -232,6 +246,11 @@ class MacToniumAPI:
 
         if path == "/api/perf/benchmark":
             return 200, {"benchmark": run_performance_benchmark(paths)}
+
+        if path == "/api/self-update/download":
+            repo = str(payload.get("repo") or "N1rt0nG1thub/MAC-TONIUM")
+            dry_run = bool(payload.get("dry_run", False))
+            return 200, {"update": download_latest_release(repo=repo, paths=paths, dry_run=dry_run)}
 
         if path == "/api/cs2/prepare":
             return 200, prepare_cs2_launch(

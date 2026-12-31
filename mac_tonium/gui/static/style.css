@@ -567,6 +567,180 @@ input[type="text"]:focus, select:focus, .log-textarea:focus {
   font-weight: 500;
   box-shadow: 0 12px 30px rgba(2, 6, 23, 0.65);
   z-index: 60;
+  animation: toastSlideUp 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Snowfall Canvas (v3.3.0) */
+.snow-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+  z-index: 2;
+  transition: opacity 0.45s ease;
+}
+.snow-canvas.snow-off {
+  opacity: 0;
+}
+
+/* Sidebar Update Button */
+.btn-update-client {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-bottom: 10px;
+  font-size: 12.5px;
+  font-weight: 600;
+  padding: 9px 12px;
+  border-radius: 12px;
+}
+
+/* Animations Everywhere (v3.3.0) */
+@keyframes tabSlideIn {
+  from { opacity: 0; transform: translateY(10px) scale(0.992); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes cardFadeUp {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes modalPopIn {
+  from { opacity: 0; transform: scale(0.94) translateY(8px); }
+  to { opacity: 1; transform: scale(1) translateY(0); }
+}
+@keyframes toastSlideUp {
+  from { opacity: 0; transform: translateY(16px) scale(0.96); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes pulseGlow {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(56, 189, 248, 0.28); }
+  50% { box-shadow: 0 0 18px 2px rgba(56, 189, 248, 0.42); }
+}
+
+.tab-panel.active {
+  animation: tabSlideIn 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.card, .stat-card, .hero-card {
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.24s ease, box-shadow 0.24s ease, background 0.24s ease;
+  animation: cardFadeUp 0.36s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+.card:hover, .stat-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--border-highlight);
+  box-shadow: 0 20px 48px rgba(2, 6, 23, 0.55);
+}
+.btn {
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease, background 0.2s ease, border-color 0.2s ease;
+}
+.btn:hover { transform: translateY(-1px); }
+.btn:active { transform: scale(0.96); }
+.nav-item {
+  transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.nav-item:hover { transform: translateX(3px); }
+.modal {
+  animation: modalPopIn 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.chip-version {
+  animation: pulseGlow 3.2s ease-in-out infinite;
+}
+
+/* Liquid Glass FPS Overlay (v3.3.0) */
+.fps-overlay {
+  position: fixed;
+  top: 20px;
+  right: 24px;
+  width: 248px;
+  padding: 12px 14px;
+  border-radius: 18px;
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.14), rgba(15, 23, 42, 0.52));
+  backdrop-filter: blur(28px) saturate(190%);
+  -webkit-backdrop-filter: blur(28px) saturate(190%);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  box-shadow: 0 18px 42px rgba(2, 6, 23, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  z-index: 80;
+  color: var(--text);
+  user-select: none;
+  animation: modalPopIn 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.fps-overlay[hidden] { display: none; }
+.fps-overlay-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+  cursor: grab;
+}
+.fps-overlay-head:active { cursor: grabbing; }
+.fps-overlay-title {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--cyan);
+}
+.fps-overlay-kbd {
+  font-size: 10px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+}
+.fps-overlay-main {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.fps-value-wrap {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+}
+.fps-value {
+  font-size: 30px;
+  font-weight: 800;
+  line-height: 1;
+  background: linear-gradient(135deg, #34d399, #38bdf8);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+.fps-unit {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--muted);
+}
+.fps-metrics {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 11px;
+  min-width: 112px;
+}
+.fps-metric-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--muted);
+}
+.fps-metric-row strong {
+  color: var(--text);
+  font-weight: 600;
+}
+.fps-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 18px;
+  margin-top: 8px;
+}
+.fps-bar {
+  flex: 1;
+  border-radius: 2px;
+  background: linear-gradient(180deg, var(--cyan), rgba(56, 189, 248, 0.25));
+  transition: height 0.18s ease;
 }
 
 @media (max-width: 960px) {

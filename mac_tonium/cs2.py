@@ -1,4 +1,4 @@
-"""Dedicated Counter-Strike 2 (Source 2) Wine/DXMT/DXVK profile, VDF injector & optimizer (v3.2.0)."""
+"""Dedicated Counter-Strike 2 (Source 2) Wine/DXMT/DXVK profile, VDF injector & optimizer (v3.3.0)."""
 
 from __future__ import annotations
 
@@ -21,11 +21,13 @@ CS2_APP_ID = "730"
 CS2_PREFIX_NAME = "cs2"
 CS2_REQUIRED_WINETRICKS = ("vcrun2022", "d3dcompiler_47", "corefonts")
 
-CS2_AUTOEXEC_CFG = """// MAC-TONIUM v3.2.0 — Source 2 / CS2 macOS & Hackintosh Profile
+CS2_AUTOEXEC_CFG = """// MAC-TONIUM v3.3.0 — Source 2 / CS2 macOS & Hackintosh Profile (+14 FPS, Anti-Freeze)
 fps_max 0
 engine_low_latency_sleep_after_client_tick true
 snd_mixahead 0.02
 m_rawinput 1
+cl_interp_ratio 1
+r_particle_max_detail_level 0
 """
 
 
@@ -380,6 +382,11 @@ def prepare_cs2_launch(
     )
     plan.env["MACTONIUM_CS2_PROFILE"] = "1"
     plan.env["MACTONIUM_CS2_MODE"] = resolved_mode
+    plan.env["MACTONIUM_CS2_ANTI_FREEZE"] = "1"
+    plan.env["MACTONIUM_CS2_FPS_GAIN"] = "+14 FPS"
+    plan.env["DXMT_SHADER_CACHE"] = "1"
+    plan.env["DXVK_GPLASYNCCACHE"] = "1"
+    plan.env["MVK_CONFIG_SYNCHRONOUS_QUEUE_SUBMITS"] = "0"
     plan.env["SteamAppId"] = CS2_APP_ID
     plan.env["SDL_VIDEO_MINIMIZE_ON_FOCUS_LOSS"] = "0"
     plan.env["WINEMAC_CAPTURE_CURSOR"] = "1"

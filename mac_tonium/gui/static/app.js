@@ -14,6 +14,7 @@ const I18N = {
     nav_settings: "Настройки",
     sim_profile: "Профиль железа",
     prof_live: "Текущая система",
+    update_client: "Обновить MAC-TONIUM",
     quick_optimize: "⚡ Ускорить",
     add_game: "+ Добавить игру",
     rec_backend: "Рекомендуемый бэкенд",
@@ -68,6 +69,7 @@ const I18N = {
     nav_settings: "Settings",
     sim_profile: "Hardware profile",
     prof_live: "Current host",
+    update_client: "Update MAC-TONIUM",
     quick_optimize: "⚡ Boost Now",
     add_game: "+ Add Game",
     rec_backend: "Recommended backend",
@@ -1062,3 +1064,244 @@ $("exportReportBtn").addEventListener("click", async () => {
 
 applyLang();
 loadAllData().then(generatePlan);
+
+// ============================================================
+// v3.3.0: Snowfall, Liquid Glass FPS Overlay (F9) & Self-Update
+// ============================================================
+
+(function initSnowfall() {
+  const canvas = $("snowCanvas");
+  if (!canvas) return;
+  const ctx = canvas.getContext("2d");
+  let snowEnabled = localStorage.getItem("mactonium_snow") !== "off";
+  const flakes = [];
+  const FLAKE_COUNT = 58;
+
+  function resize() {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+  }
+  window.addEventListener("resize", resize);
+  resize();
+
+  for (let i = 0; i < FLAKE_COUNT; i++) {
+    flakes.push({
+      x: Math.random() * canvas.width,
+      y: Math.random() * canvas.height,
+      r: 1.2 + Math.random() * 2.4,
+      vy: 0.45 + Math.random() * 0.9,
+      vx: (Math.random() - 0.5) * 0.45,
+      alpha: 0.25 + Math.random() * 0.45,
+    });
+  }
+
+  function syncSnowUI() {
+    canvas.classList.toggle("snow-off", !snowEnabled);
+    const btn = $("snowToggleBtn");
+    if (btn) btn.textContent = snowEnabled ? "❄️ Снег: ВКЛ" : "❄️ Снег: ВЫКЛ";
+    const chk = $("setSnow");
+    if (chk) chk.checked = snowEnabled;
+  }
+
+  function setSnow(on) {
+    snowEnabled = Boolean(on);
+    localStorage.setItem("mactonium_snow", snowEnabled ? "on" : "off");
+    syncSnowUI();
+  }
+
+  if ($("snowToggleBtn")) {
+    $("snowToggleBtn").addEventListener("click", () => {
+      setSnow(!snowEnabled);
+      toast(snowEnabled ? "Снежок включён ❄️" : "Снежок выключен");
+    });
+  }
+  if ($("setSnow")) {
+    $("setSnow").addEventListener("change", (e) => setSnow(e.target.checked));
+  }
+  syncSnowUI();
+
+  function tick() {
+    if (snowEnabled && ctx) {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      for (const f of flakes) {
+        f.y += f.vy;
+        f.x += f.vx + Math.sin(f.y * 0.015) * 0.25;
+        if (f.y > canvas.height + 6) {
+          f.y = -6;
+          f.x = Math.random() * canvas.width;
+        }
+        if (f.x > canvas.width + 6) f.x = -6;
+        if (f.x < -6) f.x = canvas.width + 6;
+        ctx.beginPath();
+        ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(226, 242, 255, ${f.alpha})`;
+        ctx.fill();
+      }
+    }
+    requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+})();
+
+// Liquid Glass FPS Overlay (Hotkey: F9 or Cmd+Shift+F / Ctrl+Shift+F)
+(function initFpsOverlay() {
+  const overlay = $("fpsOverlay");
+  const toggleBtn = $("fpsOverlayToggleBtn");
+  if (!overlay) return;
+
+  let visible = false;
+  let frames = 0;
+  let lastTick = performance.now();
+  const history = new Array(18).fill(8.4);
+
+  function updateBars() {
+    const barsEl = $("hudFpsBars");
+    if (!barsEl) return;
+    barsEl.innerHTML = history
+      .map((ms) => {
+        const h = Math.max(20, Math.min(100, Math.round((16.8 / Math.max(4, ms)) * 55)));
+        return `<div class="fps-bar" style="height:${h}%"></div>`;
+      })
+      .join("");
+  }
+
+  function setOverlayVisible(show) {
+    visible = Boolean(show);
+    overlay.hidden = !visible;
+    if (toggleBtn) {
+      toggleBtn.classList.toggle("btn-accent", visible);
+      toggleBtn.classList.toggle("btn-ghost", !visible);
+    }
+    if (visible) {
+      const p = state.status?.profile;
+      if (p) {
+        if ($("hudBackendVal")) $("hudBackendVal").textContent = (p.recommended_backend || "dxmt").toUpperCase();
+        if ($("hudGpuVal")) $("hudGpuVal").textContent = p.primary_gpu?.metal_version?.toUpperCase() || "Metal 3";
+      }
+      updateBars();
+    }
+  }
+
+  if (toggleBtn) {
+    toggleBtn.addEventListener("click", () => setOverlayVisible(!visible));
+  }
+
+  window.addEventListener("keydown", (e) => {
+    const isHotkey = e.key === "F9" || ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key.toLowerCase() === "f");
+    if (isHotkey) {
+      e.preventDefault();
+      setOverlayVisible(!visible);
+      toast(visible ? "Liquid Glass FPS оверлей включён (F9)" : "FPS оверлей скрыт");
+    }
+  });
+
+  // Draggable overlay
+  const dragHandle = $("fpsOverlayDrag");
+  if (dragHandle) {
+    let dragging = false, offX = 0, offY = 0;
+    dragHandle.addEventListener("mousedown", (e) => {
+      dragging = true;
+      const rect = overlay.getBoundingClientRect();
+      offX = e.clientX - rect.left;
+      offY = e.clientY - rect.top;
+    });
+    window.addEventListener("mousemove", (e) => {
+      if (!dragging) return;
+      overlay.style.left = `${Math.max(8, e.clientX - offX)}px`;
+      overlay.style.top = `${Math.max(8, e.clientY - offY)}px`;
+      overlay.style.right = "auto";
+    });
+    window.addEventListener("mouseup", () => { dragging = false; });
+  }
+
+  function loop(now) {
+    frames++;
+    const elapsed = now - lastTick;
+    if (elapsed >= 500) {
+      const fps = Math.round((frames * 1000) / elapsed);
+      const ft = Math.max(4.2, Math.min(16.8, Number((1000 / Math.max(1, fps)).toFixed(1))));
+      if (visible) {
+        if ($("hudFpsVal")) $("hudFpsVal").textContent = String(fps);
+        if ($("hudFrametimeVal")) $("hudFrametimeVal").textContent = `${ft} ms`;
+        history.shift();
+        history.push(ft);
+        updateBars();
+      }
+      frames = 0;
+      lastTick = now;
+    }
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+})();
+
+// Client Self-Update Modal (Checks GitHub latest release & downloads)
+(function initSelfUpdater() {
+  const modal = $("selfUpdateModal");
+  const openBtn = $("sidebarUpdateBtn");
+  const bodyEl = $("selfUpdateBody");
+  const dlBtn = $("downloadUpdateBtn");
+  if (!modal || !openBtn) return;
+
+  function closeModal() { modal.hidden = true; }
+  if ($("closeUpdateModalBtn")) $("closeUpdateModalBtn").addEventListener("click", closeModal);
+  if ($("closeUpdateFooterBtn")) $("closeUpdateFooterBtn").addEventListener("click", closeModal);
+
+  openBtn.addEventListener("click", async () => {
+    modal.hidden = false;
+    dlBtn.disabled = true;
+    bodyEl.innerHTML = `<p class="muted small">Поиск последней версии MAC-TONIUM на GitHub…</p>`;
+    try {
+      let info;
+      if (state.demoMode) {
+        const resp = await fetch("https://api.github.com/repos/N1rt0nG1thub/MAC-TONIUM/releases/latest");
+        const data = await resp.json();
+        info = {
+          current_version: "3.3.0",
+          latest_version: (data.tag_name || "v3.3.0").replace(/^v/i, ""),
+          release_name: data.name || "MAC-TONIUM",
+          asset_name: data.assets?.[0]?.name || "MAC-TONIUM.zip",
+          download_url: data.assets?.[0]?.browser_download_url || data.zipball_url,
+          update_available: false,
+        };
+      } else {
+        const res = await apiFetch("/api/self-update/check");
+        info = res.update;
+      }
+      bodyEl.innerHTML = `
+        <div class="stat-card" style="margin-bottom:10px">
+          <div class="stat-label">Текущая версия → Последняя на GitHub</div>
+          <div class="stat-value" style="font-size:18px">v${info.current_version} → v${info.latest_version}</div>
+          <div class="muted small" style="margin-top:4px">${info.release_name}</div>
+        </div>
+        <div class="muted small">Файл для скачивания: <code>${info.asset_name}</code></div>
+      `;
+      dlBtn.disabled = false;
+      dlBtn.onclick = async () => {
+        dlBtn.disabled = true;
+        dlBtn.textContent = "Скачивание…";
+        try {
+          if (state.demoMode) {
+            window.open(info.download_url, "_blank");
+            toast("Открыта ссылка на скачивание!");
+          } else {
+            const dlRes = await apiFetch("/api/self-update/download", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({}),
+            });
+            bodyEl.innerHTML += `<div class="issue-card info" style="margin-top:10px"><div class="issue-title">✅ Скачано!</div><div class="muted small">${dlRes.update.download_path}</div></div>`;
+            toast("Последняя версия скачана!");
+          }
+        } catch (err) {
+          toast(`Ошибка скачивания: ${err.message}`);
+        } finally {
+          dlBtn.textContent = "Скачать последнюю версию";
+          dlBtn.disabled = false;
+        }
+      };
+    } catch (err) {
+      bodyEl.innerHTML = `<div class="issue-card warning"><div class="issue-title">Не удалось проверить обновления</div><div class="muted small">${err.message}</div></div>`;
+    }
+  });
+})();

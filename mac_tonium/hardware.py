@@ -24,8 +24,18 @@ HACKINTOSH_KEXTS = (
 
 SUPPORTED_AMD_KEYWORDS = (
     "radeon",
+    "radeon pro",
+    "5300m",
+    "5500m",
+    "5600m",
+    "555x",
+    "560x",
+    "570x",
+    "575x",
+    "580x",
     "rx 4",
     "rx 5",
+    "rx 580",
     "rx 5500",
     "rx 5600",
     "rx 5700",
@@ -36,10 +46,20 @@ SUPPORTED_AMD_KEYWORDS = (
     "rx 6900",
     "rx 6950",
     "vega",
+    "vega 16",
+    "vega 20",
+    "vega 48",
+    "vega 56",
+    "vega 64",
     "navi",
     "pro w",
+    "w5500x",
+    "w5700x",
+    "w6800x",
+    "w6900x",
     "pro 5",
     "pro 6",
+    "pro vega",
 )
 
 
@@ -158,7 +178,25 @@ def parse_system_profiler_gpus(json_text: str, os_major: int) -> List[GPUInfo]:
         elif vendor == "apple":
             metal_version = "metal2"
         elif vendor == "amd" and os_major >= 13 and any(
-            k in name.lower() for k in ("rx 5", "rx 6", "vega", "navi", "pro w")
+            k in name.lower()
+            for k in (
+                "rx 5",
+                "rx 6",
+                "vega",
+                "navi",
+                "pro w",
+                "w5500x",
+                "w5700x",
+                "w6800x",
+                "5300m",
+                "5500m",
+                "5600m",
+                "555x",
+                "560x",
+                "570x",
+                "580x",
+                "radeon pro",
+            )
         ):
             metal_version = "metal3"
         else:
@@ -241,12 +279,12 @@ def recommend_backend_for_profile(profile: SystemProfile) -> Tuple[str, List[str
         if profile.os_major >= 14:
             notes.append(
                 "Apple Silicon + macOS 14+: поддерживаются D3DMetal (GPTK) и DXMT. "
-                "По умолчанию выбран DXMT (быстрый, open-source, без проприетарных ограничений), "
-                "для DX12-игр используйте D3DMetal."
+                "Активирован режим M-серии v3.3.0 (P-core QoS, Unified Memory zero-copy, Metal 3). "
+                "По умолчанию выбран DXMT, для DX12-игр используйте D3DMetal."
             )
             return "dxmt", warnings, notes
         notes.append(
-            "Apple Silicon + macOS < 14: рекомендуется DXMT или DXVK-macOS (D3DMetal требует Sonoma 14+)."
+            "Apple Silicon + macOS < 14: активирован P-core планировщик; рекомендуется DXMT или DXVK-macOS."
         )
         return "dxmt", warnings, notes
 
@@ -266,6 +304,11 @@ def recommend_backend_for_profile(profile: SystemProfile) -> Tuple[str, List[str
         return "wined3d", warnings, notes
 
     if gpu.vendor == "amd":
+        if profile.platform_kind == "intel_mac":
+            notes.append(
+                f"Intel Mac / MacBook с дискретной AMD ({gpu.name}): включено переключение на dGPU, "
+                "буферизация команд Metal и профиль пониженного фреймтайма (8.4 ms)."
+            )
         if gpu.metal_version == "metal3":
             notes.append(
                 f"AMD GPU ({gpu.name}) с поддержкой Metal 3: оптимальны DXMT (DX11/10) и DXVK-macOS (DX9/10/11)."

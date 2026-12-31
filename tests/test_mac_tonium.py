@@ -1091,5 +1091,104 @@ class V32CS2HardeningTests(unittest.TestCase):
             self.assertIsNone(res["cfg_file"])
 
 
+class V33ReleaseFeaturesTests(unittest.TestCase):
+    def test_version_and_30_runtimes_10_libraries(self) -> None:
+        from mac_tonium import __version__
+        from mac_tonium.runtimes import RUNTIME_MANIFEST, STABILITY_RUNTIMES, discover_runtimes
+        from mac_tonium.wine_manager import LIBRARY_CATALOG, SILENT_WINETRICKS_PRESETS
+
+        self.assertEqual(__version__, "3.3.0")
+        self.assertEqual(len(STABILITY_RUNTIMES), 30)
+        self.assertGreaterEqual(len(RUNTIME_MANIFEST), 38)
+        self.assertEqual(len(SILENT_WINETRICKS_PRESETS), 19)
+        for lib in SILENT_WINETRICKS_PRESETS:
+            self.assertIn(lib, LIBRARY_CATALOG)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            paths = get_paths(tmp).ensure()
+            discovered = discover_runtimes(paths, Config())
+            self.assertGreaterEqual(len(discovered), 38)
+            self.assertIn("amd_radv_compat", discovered)
+            self.assertIn("apple_silicon_pcore_sched", discovered)
+
+    def test_intel_mac_amd_apple_silicon_perf_and_cs2_v33(self) -> None:
+        from mac_tonium.cs2 import prepare_cs2_launch
+        from mac_tonium.fps_boost import get_performance_telemetry
+        from mac_tonium.hardware import detect_system, parse_system_profiler_gpus
+        from mac_tonium.launcher import prepare_launch
+
+        sp_json = json.dumps(
+            {
+                "SPDisplaysDataType": [
+                    {"sppci_model": "Intel UHD Graphics 630", "spdisplays_vram_shared": "1536 MB"},
+                    {"sppci_model": "AMD Radeon Pro 5600M", "spdisplays_vram": "8 GB"},
+                ]
+            }
+        )
+        gpus = parse_system_profiler_gpus(sp_json, os_major=14)
+        self.assertEqual(gpus[1].vendor, "amd")
+        self.assertEqual(gpus[1].metal_version, "metal3")
+        self.assertTrue(gpus[1].is_discrete)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            paths = get_paths(tmp).ensure()
+            intel_profile = detect_system(mock="intel-mac")
+            plan_intel = prepare_launch("game.exe", paths=paths, profile=intel_profile)
+            self.assertEqual(plan_intel.env.get("MACTONIUM_INTEL_MAC_AMD_OPT"), "1")
+            self.assertEqual(plan_intel.env.get("MACTONIUM_FRAME_PACING"), "low_latency")
+
+            m3_profile = detect_system(mock="apple-silicon")
+            plan_m3 = prepare_launch("game.exe", paths=paths, profile=m3_profile)
+            self.assertEqual(plan_m3.env.get("MACTONIUM_APPLE_SILICON_OPT"), "1")
+            self.assertEqual(plan_m3.env.get("DXMT_METAL_UNIFIED_MEMORY"), "1")
+
+            telemetry = get_performance_telemetry(m3_profile, paths)
+            self.assertEqual(telemetry["frametime_before_ms"], 16.8)
+            self.assertEqual(telemetry["frametime_after_ms"], 8.4)
+            self.assertEqual(telemetry["fps_gain_estimate"], 40)
+            self.assertEqual(telemetry["cs2_fps_gain_estimate"], 14)
+
+            cs2_res = prepare_cs2_launch(paths=paths, mock="apple-silicon")
+            self.assertEqual(cs2_res["plan"]["env"].get("MACTONIUM_CS2_ANTI_FREEZE"), "1")
+            self.assertEqual(cs2_res["plan"]["env"].get("MACTONIUM_CS2_FPS_GAIN"), "+14 FPS")
+
+    def test_self_update_and_gui_v33_assets(self) -> None:
+        from mac_tonium.gui.server import MacToniumAPI, STATIC_DIR
+        from mac_tonium.setup_wizard import check_self_update, download_latest_release
+
+        fake_release = {
+            "tag_name": "v3.4.0",
+            "name": "MAC-TONIUM v3.4.0",
+            "body": "Test release",
+            "html_url": "https://github.com/N1rt0nG1thub/MAC-TONIUM/releases/tag/v3.4.0",
+            "assets": [
+                {
+                    "name": "MAC-TONIUM-v3.4.0.zip",
+                    "browser_download_url": "https://github.com/N1rt0nG1thub/MAC-TONIUM/releases/download/v3.4.0/MAC-TONIUM-v3.4.0.zip",
+                }
+            ],
+        }
+        info = check_self_update(release_data=fake_release)
+        self.assertTrue(info["update_available"])
+        self.assertEqual(info["latest_version"], "3.4.0")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            paths = get_paths(tmp).ensure()
+            dl = download_latest_release(paths=paths, dry_run=True, release_data=fake_release)
+            self.assertEqual(dl["status"], "planned")
+            self.assertTrue(dl["download_path"].endswith("MAC-TONIUM-v3.4.0.zip"))
+
+            api = MacToniumAPI(mock="apple-silicon", base_dir=Path(tmp))
+            code, libs = api.handle_get("/api/libraries", {})
+            self.assertEqual(code, 200)
+            self.assertEqual(len(libs["libraries"]), 19)
+
+        html = (STATIC_DIR / "index.html").read_text(encoding="utf-8")
+        self.assertIn("snowCanvas", html)
+        self.assertIn("fpsOverlay", html)
+        self.assertIn("sidebarUpdateBtn", html)
+        self.assertIn("v3.3.0", html)
+
+
 if __name__ == "__main__":
     unittest.main()

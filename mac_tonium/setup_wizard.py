@@ -100,6 +100,94 @@ def run_setup(
     }
 
 
+def _parse_semver(ver: str) -> tuple[int, ...]:
+    cleaned = (ver or "").strip().lstrip("vV")
+    parts: List[int] = []
+    for seg in cleaned.split("."):
+        num = "".join(ch for ch in seg if ch.isdigit())
+        parts.append(int(num) if num else 0)
+    while len(parts) < 3:
+        parts.append(0)
+    return tuple(parts[:3])
+
+
+def check_self_update(
+    repo: str = "N1rt0nG1thub/MAC-TONIUM",
+    timeout: int = 12,
+    release_data: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
+    """Check GitHub Releases for the latest MAC-TONIUM version."""
+    import json
+    from .runtimes import fetch_latest_github_release
+
+    data = release_data if release_data is not None else fetch_latest_github_release(repo, timeout=timeout)
+    tag = str(data.get("tag_name") or data.get("name") or __version__)
+    latest_ver = tag.lstrip("vV")
+    update_available = _parse_semver(latest_ver) > _parse_semver(__version__)
+
+    assets = data.get("assets") or []
+    chosen_asset: Optional[Dict[str, Any]] = None
+    for asset in assets:
+        name = str(asset.get("name") or "")
+        if name.lower().endswith(".zip"):
+            chosen_asset = asset
+            break
+    if chosen_asset is None and assets:
+        chosen_asset = assets[0]
+
+    download_url = (
+        str(chosen_asset.get("browser_download_url") or "")
+        if chosen_asset
+        else str(data.get("zipball_url") or f"https://github.com/{repo}/archive/refs/tags/{tag}.zip")
+    )
+    return {
+        "repo": repo,
+        "current_version": __version__,
+        "latest_version": latest_ver,
+        "tag_name": tag,
+        "update_available": update_available,
+        "release_name": str(data.get("name") or f"MAC-TONIUM {tag}"),
+        "release_notes": str(data.get("body") or ""),
+        "asset_name": str(chosen_asset.get("name") or f"MAC-TONIUM-{tag}.zip") if chosen_asset else f"MAC-TONIUM-{tag}.zip",
+        "download_url": download_url,
+        "html_url": str(data.get("html_url") or f"https://github.com/{repo}/releases/latest"),
+    }
+
+
+def download_latest_release(
+    repo: str = "N1rt0nG1thub/MAC-TONIUM",
+    paths: Optional[Paths] = None,
+    dry_run: bool = False,
+    release_data: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
+    """Find the latest MAC-TONIUM release and download it to Downloads/cache."""
+    info = check_self_update(repo=repo, release_data=release_data)
+    paths = (paths or get_paths()).ensure()
+    downloads_dir = Path.home() / "Downloads"
+    dest_dir = downloads_dir if downloads_dir.exists() else paths.cache_dir
+    dest_file = dest_dir / info["asset_name"]
+
+    if dry_run:
+        return {
+            **info,
+            "download_path": str(dest_file),
+            "dry_run": True,
+            "status": "planned",
+        }
+
+    req = urllib.request.Request(info["download_url"], headers={"User-Agent": "MAC-TONIUM-Updater/3.3.0"})
+    with urllib.request.urlopen(req, timeout=120) as resp, dest_file.open("wb") as out:
+        shutil.copyfileobj(resp, out)
+
+    return {
+        **info,
+        "download_path": str(dest_file),
+        "bytes_downloaded": dest_file.stat().st_size,
+        "dry_run": False,
+        "status": "downloaded",
+    }
+
+
 def self_update(
     repo: str = "N1rt0nG1thub/MAC-TONIUM",
     branch: str = "main",

@@ -25,7 +25,40 @@ SILENT_WINETRICKS_PRESETS = (
     "physx",
     "xact",
     "mfplat",
+    # +10 new libraries in MAC-TONIUM v3.3.0
+    "vcrun2015",
+    "vcrun2017",
+    "d3dx9",
+    "d3dx10",
+    "d3dx11_43",
+    "d3dcompiler_43",
+    "xinput",
+    "faudio",
+    "dotnet6",
+    "dotnet8",
 )
+
+LIBRARY_CATALOG: Dict[str, Dict[str, str]] = {
+    "corefonts": {"category": "Fonts", "note": "Базовые шрифты Windows (Arial, Times, Courier)."},
+    "tahoma": {"category": "Fonts", "note": "Системный шрифт Tahoma для интерфейсов и лаунчеров."},
+    "vcrun2015": {"category": "VC++", "note": "Visual C++ 2015 Redistributable."},
+    "vcrun2017": {"category": "VC++", "note": "Visual C++ 2017 Redistributable."},
+    "vcrun2019": {"category": "VC++", "note": "Visual C++ 2019 Redistributable."},
+    "vcrun2022": {"category": "VC++", "note": "Visual C++ 2022 Redistributable (новейшие игры и CS2)."},
+    "d3dx9": {"category": "DirectX", "note": "Библиотеки DirectX 9 Extensions (d3dx9_43 и др.)."},
+    "d3dx10": {"category": "DirectX", "note": "Библиотеки DirectX 10 Extensions."},
+    "d3dx11_43": {"category": "DirectX", "note": "Библиотеки DirectX 11 Extensions (d3dx11_43)."},
+    "d3dcompiler_43": {"category": "DirectX", "note": "HLSL-компилятор шейдеров v43."},
+    "d3dcompiler_47": {"category": "DirectX", "note": "HLSL-компилятор шейдеров v47 (DX11/DX12)."},
+    "xinput": {"category": "Input", "note": "Библиотека XInput для геймпадов Xbox / DualSense."},
+    "faudio": {"category": "Audio", "note": "Нативный аудиодвижок FAudio (XAudio2/X3DAudio)."},
+    "xact": {"category": "Audio", "note": "Microsoft XACT Audio Engine."},
+    "mfplat": {"category": "Media", "note": "Windows Media Foundation для видеороликов."},
+    "physx": {"category": "Physics", "note": "NVIDIA PhysX System Software."},
+    "dotnet48": {"category": ".NET", "note": ".NET Framework 4.8 для лаунчеров и модов."},
+    "dotnet6": {"category": ".NET", "note": ".NET 6 Desktop Runtime."},
+    "dotnet8": {"category": ".NET", "note": ".NET 8 Desktop Runtime."},
+}
 
 WINE_TOOL_BINARIES = {
     "cfg": "winecfg",

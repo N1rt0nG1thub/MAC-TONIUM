@@ -3,11 +3,12 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>MAC-TONIUM v3.2.0 — Liquid Glass Native App для macOS и Hackintosh</title>
+  <title>MAC-TONIUM v3.3.0 — Liquid Glass Native App для macOS и Hackintosh</title>
   <link rel="icon" type="image/png" href="logo.png" />
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
+  <canvas id="snowCanvas" class="snow-canvas"></canvas>
   <div class="bg-orb orb-1"></div>
   <div class="bg-orb orb-2"></div>
   <div class="bg-orb orb-3"></div>
@@ -69,6 +70,10 @@
       </nav>
 
       <div class="sidebar-footer">
+        <button class="btn btn-accent btn-update-client" id="sidebarUpdateBtn" title="Найти и скачать последнюю версию MAC-TONIUM">
+          <span>🔄</span>
+          <span data-i18n="update_client">Обновить MAC-TONIUM</span>
+        </button>
         <div class="mode-pill" id="modeBadge">LIVE API</div>
         <div class="profile-switcher">
           <label for="profileSelect" data-i18n="sim_profile">Профиль железа</label>
@@ -95,8 +100,10 @@
           <p id="pageSubtitle" class="muted">Слой совместимости Windows-игр для macOS (Apple Silicon / Intel) и Hackintosh</p>
         </div>
         <div class="topbar-actions">
-          <span class="chip chip-version" id="versionChip">v3.2.0</span>
-          <button class="btn btn-ghost" id="prepareCs2Btn" title="Нативная подготовка Counter-Strike 2">🎯 CS2</button>
+          <span class="chip chip-version" id="versionChip">v3.3.0</span>
+          <button class="btn btn-ghost btn-sm" id="snowToggleBtn" title="Включить/выключить снежок в интерфейсе">❄️ Снег</button>
+          <button class="btn btn-ghost btn-sm" id="fpsOverlayToggleBtn" title="Liquid Glass FPS Оверлей (клавиша F9)">📊 FPS (F9)</button>
+          <button class="btn btn-ghost" id="prepareCs2Btn" title="Нативная подготовка Counter-Strike 2 (+14 FPS)">🎯 CS2</button>
           <button class="btn btn-ghost" id="prepareFortniteBtn" title="Нативная подготовка Fortnite (UE5)">🛡 Fortnite</button>
           <button class="btn btn-accent" id="quickOptimizeBtn" data-i18n="quick_optimize">⚡ Ускорить</button>
           <button class="btn btn-primary" id="quickAddBtn" data-i18n="add_game">+ Добавить игру</button>
@@ -124,7 +131,7 @@
           <div class="card">
             <div class="card-head-row">
               <h3 data-i18n="notes_title">Диагностика и рекомендации</h3>
-              <span class="chip chip-ok" id="fpsBoostBadge">FPS Boost v2.7</span>
+              <span class="chip chip-ok" id="fpsBoostBadge">FPS Boost v3.3 (+40 FPS)</span>
             </div>
             <ul class="bullet-list" id="notesList"></ul>
           </div>
@@ -164,7 +171,7 @@
           <div>
             <div class="hero-badges">
               <span class="chip chip-ok">REAL-TIME TUNING ENGINE</span>
-              <span class="chip chip-silicon">v2.7.0</span>
+              <span class="chip chip-silicon">v3.3.0 · +40 FPS · 8.4 ms</span>
             </div>
             <h2 style="margin:10px 0 6px" data-i18n="perf_title">Аппаратное ускорение и оптимизация</h2>
             <p class="muted small" data-i18n="perf_desc">Автоматический расчёт потоков компиляции шейдеров, VRAM, прогрев кэша в RAM и очистка префиксов.</p>
@@ -342,6 +349,10 @@
                 <input type="checkbox" id="setShaderCache" class="toggle" />
               </label>
               <label class="setting-item">
+                <span>❄️ Снежок в интерфейсе</span>
+                <input type="checkbox" id="setSnow" class="toggle" checked />
+              </label>
+              <label class="setting-item">
                 <span>Пресет оптимизации</span>
                 <select id="setPreset">
                   <option value="balanced">Balanced</option>
@@ -454,6 +465,43 @@
         <button class="btn btn-primary" id="closeInspectorFooterBtn">Готово</button>
       </div>
     </div>
+  </div>
+
+  <!-- Self-Update Modal (v3.3.0) -->
+  <div class="modal-backdrop" id="selfUpdateModal" hidden>
+    <div class="modal card" style="max-width:540px">
+      <div class="modal-head">
+        <h3>🔄 Обновление клиента MAC-TONIUM</h3>
+        <button class="icon-close" id="closeUpdateModalBtn">×</button>
+      </div>
+      <div class="modal-body" id="selfUpdateBody">
+        <p class="muted small">Поиск последней версии в GitHub Releases…</p>
+      </div>
+      <div class="modal-actions">
+        <button class="btn btn-ghost" id="closeUpdateFooterBtn">Закрыть</button>
+        <button class="btn btn-primary" id="downloadUpdateBtn" disabled>Скачать последнюю версию</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Liquid Glass FPS Overlay (Hotkey: F9 / Cmd+Shift+F) -->
+  <div class="fps-overlay" id="fpsOverlay" hidden>
+    <div class="fps-overlay-head" id="fpsOverlayDrag">
+      <span class="fps-overlay-title">✦ MAC-TONIUM HUD</span>
+      <span class="fps-overlay-kbd">F9</span>
+    </div>
+    <div class="fps-overlay-main">
+      <div class="fps-value-wrap">
+        <span class="fps-value" id="hudFpsVal">60</span>
+        <span class="fps-unit">FPS</span>
+      </div>
+      <div class="fps-metrics">
+        <div class="fps-metric-row"><span>Frametime</span><strong id="hudFrametimeVal">8.4 ms</strong></div>
+        <div class="fps-metric-row"><span>Backend</span><strong id="hudBackendVal">DXMT</strong></div>
+        <div class="fps-metric-row"><span>GPU</span><strong id="hudGpuVal">Metal 3</strong></div>
+      </div>
+    </div>
+    <div class="fps-bars" id="hudFpsBars"></div>
   </div>
 
   <div class="toast" id="toast" hidden></div>

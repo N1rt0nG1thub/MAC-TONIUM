@@ -1141,6 +1141,12 @@ loadAllData().then(generatePlan);
     requestAnimationFrame(tick);
   }
   requestAnimationFrame(tick);
+  if ($("genPlanBtn")) {
+    $("genPlanBtn").addEventListener("click", () => {
+      const acc = $("planAccordion");
+      if (acc && !acc.open) acc.open = true;
+    });
+  }
 })();
 
 // Liquid Glass FPS Overlay (v3.4.0: F9 cycles Mini -> Standard -> Pro -> Off + 60s Benchmark CSV)
@@ -1180,7 +1186,6 @@ loadAllData().then(generatePlan);
     if (toggleBtn) {
       const active = mode !== "off";
       toggleBtn.classList.toggle("btn-accent", active);
-      toggleBtn.classList.toggle("btn-ghost", !active);
       toggleBtn.textContent = active ? `📊 HUD: ${mode.toUpperCase()} (F9)` : "📊 HUD (F9)";
     }
     if (mode !== "off") {
@@ -1299,6 +1304,12 @@ loadAllData().then(generatePlan);
     requestAnimationFrame(loop);
   }
   requestAnimationFrame(loop);
+  if ($("genPlanBtn")) {
+    $("genPlanBtn").addEventListener("click", () => {
+      const acc = $("planAccordion");
+      if (acc && !acc.open) acc.open = true;
+    });
+  }
 })();
 
 // v3.4.0: Kill Wine Button, Community Hub & Interactive Changelog
@@ -1404,6 +1415,12 @@ if ($("killWineBtn")) {
   }
 
   loadCommunity();
+  if ($("genPlanBtn")) {
+    $("genPlanBtn").addEventListener("click", () => {
+      const acc = $("planAccordion");
+      if (acc && !acc.open) acc.open = true;
+    });
+  }
 })();
 
 // Client Self-Update Modal (Checks GitHub latest release, shows Changelog & downloads)
@@ -1481,4 +1498,10 @@ if ($("killWineBtn")) {
       bodyEl.innerHTML = `<div class="issue-card warning"><div class="issue-title">Не удалось проверить обновления</div><div class="muted small">${err.message}</div></div>`;
     }
   });
+  if ($("genPlanBtn")) {
+    $("genPlanBtn").addEventListener("click", () => {
+      const acc = $("planAccordion");
+      if (acc && !acc.open) acc.open = true;
+    });
+  }
 })();

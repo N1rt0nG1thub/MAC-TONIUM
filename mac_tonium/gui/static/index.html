@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>MAC-TONIUM v3.4.0 — Liquid Glass Native App для macOS и Hackintosh</title>
+  <title>MAC-TONIUM v3.5.0 — Liquid Glass Native App для macOS и Hackintosh</title>
   <link rel="icon" type="image/png" href="logo.png" />
   <link rel="stylesheet" href="style.css" />
 </head>
@@ -11,7 +11,6 @@
   <canvas id="snowCanvas" class="snow-canvas"></canvas>
   <div class="bg-orb orb-1"></div>
   <div class="bg-orb orb-2"></div>
-  <div class="bg-orb orb-3"></div>
   <div class="bg-grid"></div>
 
   <div class="app-shell">
@@ -23,6 +22,7 @@
           <div class="brand-title">MAC-TONIUM</div>
           <div class="brand-sub" data-i18n="brand_sub">Proton для macOS</div>
         </div>
+        <span class="chip chip-version" id="versionChip">v3.5.0</span>
       </div>
 
       <button class="cmd-trigger" id="cmdPaletteBtn" title="Ctrl+K / ⌘K">
@@ -66,7 +66,6 @@
         <button class="nav-item" data-tab="community">
           <span class="nav-dot"></span>
           <span>Community Hub</span>
-          <span class="nav-badge">NEW</span>
         </button>
         <button class="nav-item" data-tab="settings">
           <span class="nav-dot"></span>
@@ -75,11 +74,10 @@
       </nav>
 
       <div class="sidebar-footer">
-        <button class="btn btn-accent btn-update-client" id="sidebarUpdateBtn" title="Найти и скачать последнюю версию MAC-TONIUM">
-          <span>🔄</span>
-          <span data-i18n="update_client">Обновить MAC-TONIUM</span>
-        </button>
-        <div class="mode-pill" id="modeBadge">LIVE API</div>
+        <div class="sidebar-status-row">
+          <div class="mode-pill" id="modeBadge">LIVE API</div>
+          <button class="btn-icon-glass" id="sidebarUpdateBtn" title="Проверить обновления MAC-TONIUM" aria-label="Обновить MAC-TONIUM">🔄</button>
+        </div>
         <div class="profile-switcher">
           <label for="profileSelect" data-i18n="sim_profile">Профиль железа</label>
           <select id="profileSelect">
@@ -105,42 +103,79 @@
           <p id="pageSubtitle" class="muted">Слой совместимости Windows-игр для macOS (Apple Silicon / Intel) и Hackintosh</p>
         </div>
         <div class="topbar-actions">
-          <span class="chip chip-version" id="versionChip">v3.4.0</span>
-          <button class="btn btn-ghost btn-sm" id="snowToggleBtn" title="Включить/выключить снежок в интерфейсе">❄️ Снег</button>
-          <button class="btn btn-ghost btn-sm" id="fpsOverlayToggleBtn" title="Liquid Glass FPS Оверлей (клавиша F9 — Мини / Стандарт / Про)">📊 HUD (F9)</button>
-          <button class="btn btn-danger btn-sm" id="killWineBtn" title="Убить зависший Wine / Game (wineserver -k)">⏹ Kill Wine</button>
-          <button class="btn btn-ghost" id="prepareCs2Btn" title="Нативная подготовка Counter-Strike 2 (+14 FPS)">🎯 CS2</button>
-          <button class="btn btn-ghost" id="prepareFortniteBtn" title="Нативная подготовка Fortnite (UE5)">🛡 Fortnite</button>
-          <button class="btn btn-accent" id="quickOptimizeBtn" data-i18n="quick_optimize">⚡ Ускорить</button>
+          <button class="btn-glass-icon" id="snowToggleBtn" title="Включить/выключить снежок в интерфейсе">❄️ Снег</button>
+          <button class="btn-glass-icon" id="fpsOverlayToggleBtn" title="Liquid Glass FPS Оверлей (клавиша F9 — Мини / Стандарт / Про)">📊 HUD (F9)</button>
+          <button class="btn-glass-icon btn-glass-danger" id="killWineBtn" title="Убить зависший Wine / Game (wineserver -k)">⏹ Kill Wine</button>
           <button class="btn btn-primary" id="quickAddBtn" data-i18n="add_game">+ Добавить игру</button>
         </div>
       </header>
 
       <!-- Overview Tab -->
       <section class="tab-panel active" id="tab-overview">
-        <div class="hero-card">
-          <div class="hero-info">
-            <div class="hero-badges" id="heroBadges"></div>
-            <h2 id="heroCpu">Определение железа…</h2>
-            <p class="hero-gpu" id="heroGpu">—</p>
+        <!-- Unified Bento Hero Banner -->
+        <div class="bento-hero card">
+          <div class="bento-hero-top">
+            <div class="hero-info">
+              <div class="hero-badges" id="heroBadges"></div>
+              <h2 id="heroCpu">Определение железа…</h2>
+              <p class="hero-gpu" id="heroGpu">—</p>
+            </div>
+            <div class="hero-backend-pill">
+              <div class="label" data-i18n="rec_backend">Рекомендуемый бэкенд</div>
+              <div class="backend-big-row">
+                <span class="backend-big" id="heroBackend">DXMT</span>
+                <span class="backend-dot">·</span>
+                <span class="backend-metal" id="heroMetal">METAL 3</span>
+              </div>
+            </div>
           </div>
-          <div class="hero-backend">
-            <div class="label" data-i18n="rec_backend">Рекомендуемый бэкенд</div>
-            <div class="backend-big" id="heroBackend">DXMT</div>
-            <div class="muted small" id="heroMetal">Metal 3</div>
-          </div>
+          <div class="bento-divider"></div>
+          <div class="bento-stats-row stats-grid" id="statsGrid"></div>
         </div>
 
-        <div class="stats-grid" id="statsGrid"></div>
+        <!-- Quick Launch Row -->
+        <div class="quick-launch-grid">
+          <div class="card quick-launch-card">
+            <div class="ql-info">
+              <span class="ql-icon">🎯</span>
+              <div>
+                <div class="ql-title">Counter-Strike 2</div>
+                <div class="muted small">Source 2 · +14 FPS &amp; Anti-Freeze</div>
+              </div>
+            </div>
+            <button class="btn btn-primary btn-sm" id="prepareCs2Btn">▶ Запустить</button>
+          </div>
+          <div class="card quick-launch-card">
+            <div class="ql-info">
+              <span class="ql-icon">🛡</span>
+              <div>
+                <div class="ql-title">Fortnite (UE5 / Cloud)</div>
+                <div class="muted small">EAC Runtime Bridge / Xbox Cloud</div>
+              </div>
+            </div>
+            <button class="btn btn-primary btn-sm" id="prepareFortniteBtn">▶ Запустить</button>
+          </div>
+          <div class="card quick-launch-card">
+            <div class="ql-info">
+              <span class="ql-icon">⚡</span>
+              <div>
+                <div class="ql-title">Оптимизация системы</div>
+                <div class="muted small">Шейдеры, префиксы, Frame Pacing</div>
+              </div>
+            </div>
+            <button class="btn btn-ghost btn-sm" id="quickOptimizeBtn" data-i18n="quick_optimize">▶ Ускорить</button>
+          </div>
+        </div>
 
         <div class="two-col">
           <div class="card">
             <div class="card-head-row">
               <h3 data-i18n="notes_title">Диагностика и рекомендации</h3>
-              <span class="chip chip-ok" id="fpsBoostBadge">FPS Boost v3.3 (+40 FPS)</span>
+              <span class="chip chip-ok" id="fpsBoostBadge">FPS Boost v3.5 (+40 FPS)</span>
             </div>
             <ul class="bullet-list" id="notesList"></ul>
           </div>
+
           <div class="card">
             <h3 data-i18n="quick_launch">Генератор команды запуска (Proton-style)</h3>
             <div class="form-row">
@@ -160,31 +195,39 @@
                 <option value="battery">Battery 40</option>
                 <option value="hackintosh-stable">Hackintosh Stable</option>
               </select>
-              <button class="btn btn-accent" id="genPlanBtn" data-i18n="build_plan">План</button>
+              <button class="btn btn-primary btn-sm" id="genPlanBtn" data-i18n="build_plan">План</button>
             </div>
-            <pre class="code-box" id="quickPlanBox">Нажмите «План» для генерации команды…</pre>
-            <div class="copy-row">
-              <span class="muted small" id="quickPlanMeta"></span>
+
+            <details class="plan-accordion" id="planAccordion">
+              <summary class="plan-accordion-summary">
+                <span>Показать параметры запуска Proton / DXMT ▾</span>
+                <span class="muted small" id="quickPlanMeta"></span>
+              </summary>
+              <pre class="code-box" id="quickPlanBox">Нажмите «План» для генерации команды…</pre>
+            </details>
+
+            <div class="copy-row" style="margin-top:10px">
+              <span class="muted small">Готово для Steam Launch Options / CLI</span>
               <button class="btn btn-ghost btn-sm" id="copyPlanBtn" data-i18n="copy">Копировать</button>
             </div>
           </div>
         </div>
       </section>
 
-      <!-- Performance Tab (v2.7.0) -->
+      <!-- Performance Tab -->
       <section class="tab-panel" id="tab-performance">
         <div class="perf-hero card">
           <div>
             <div class="hero-badges">
               <span class="chip chip-ok">REAL-TIME TUNING ENGINE</span>
-              <span class="chip chip-silicon">v3.3.0 · +40 FPS · 8.4 ms</span>
+              <span class="chip chip-silicon">v3.5.0 · +40 FPS · 8.4 ms</span>
             </div>
             <h2 style="margin:10px 0 6px" data-i18n="perf_title">Аппаратное ускорение и оптимизация</h2>
             <p class="muted small" data-i18n="perf_desc">Автоматический расчёт потоков компиляции шейдеров, VRAM, прогрев кэша в RAM и очистка префиксов.</p>
           </div>
           <div class="perf-hero-actions">
             <button class="btn btn-primary" id="optimizeAllBtn">⚡ Полная оптимизация</button>
-            <button class="btn btn-accent" id="prewarmPerfBtn">🔥 Прогреть шейдеры</button>
+            <button class="btn btn-ghost" id="prewarmPerfBtn">🔥 Прогреть шейдеры</button>
             <button class="btn btn-ghost" id="runBenchBtn">⏱ Бенчмарк</button>
           </div>
         </div>
@@ -296,20 +339,20 @@
             <h3>Шейдерный кэш и автосканер игр</h3>
             <div id="shaderStatsBox" class="stat-card" style="margin-bottom:14px"></div>
             <div class="form-row" style="margin-bottom:18px">
-              <button class="btn btn-accent btn-sm" id="prewarmShadersBtn">🔥 Прогреть кэш в RAM</button>
+              <button class="btn btn-primary btn-sm" id="prewarmShadersBtn">🔥 Прогреть кэш в RAM</button>
               <button class="btn btn-danger btn-sm" id="clearShadersBtn">Очистить шейдерный кэш</button>
             </div>
             <h3>Автопоиск Steam / Heroic</h3>
             <p class="muted small" style="margin-bottom:10px">Автоматически находит установленные Windows-игры и подбирает фиксы из базы.</p>
             <div class="form-row">
-              <button class="btn btn-accent" id="scanGamesBtn">Сканировать Steam и Heroic</button>
+              <button class="btn btn-ghost" id="scanGamesBtn">Сканировать Steam и Heroic</button>
             </div>
             <div id="scanResultsBox" class="issues-list" style="margin-top:12px"></div>
           </div>
         </div>
       </section>
 
-      <!-- Community Hub Tab (v3.4.0) -->
+      <!-- Community Hub Tab -->
       <section class="tab-panel" id="tab-community">
         <div class="section-bar">
           <div class="filter-pills" id="communityTagFilters">
@@ -319,7 +362,7 @@
             <button class="pill" data-tag="v3.4">Проверено в v3.4</button>
           </div>
           <div class="form-row">
-            <button class="btn btn-accent btn-sm" id="exportPresetBtn">📤 Поделиться пресетом (.mactonium)</button>
+            <button class="btn btn-primary btn-sm" id="exportPresetBtn">📤 Поделиться пресетом (.mactonium)</button>
             <label class="btn btn-ghost btn-sm" style="cursor:pointer">
               📥 Импорт .mactonium
               <input type="file" id="importPresetInput" accept=".mactonium,.json" hidden />
@@ -532,7 +575,7 @@
     </div>
   </div>
 
-  <!-- Self-Update Modal (v3.3.0) -->
+  <!-- Self-Update Modal -->
   <div class="modal-backdrop" id="selfUpdateModal" hidden>
     <div class="modal card" style="max-width:540px">
       <div class="modal-head">
@@ -571,7 +614,7 @@
       <div class="fps-metric-row"><span>CPU / GPU</span><strong id="hudTempVal">58°C / 55°C</strong></div>
       <div class="fps-metric-row"><span>RAM / Power</span><strong id="hudMemPowerVal">12.4 GB · 18.4 W</strong></div>
       <div class="fps-metric-row"><span>Runtimes</span><strong id="hudRuntimesVal">DXMT · MSync</strong></div>
-      <button class="btn btn-accent btn-sm" id="hudBenchBtn" style="width:100%;margin-top:6px">⏱ Записать замер (60 сек)</button>
+      <button class="btn btn-primary btn-sm" id="hudBenchBtn" style="width:100%;margin-top:6px">⏱ Записать замер (60 сек)</button>
       <div class="muted small" id="hudBenchStatus" style="margin-top:4px"></div>
     </div>
   </div>

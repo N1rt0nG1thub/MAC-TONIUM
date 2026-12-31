@@ -1157,26 +1157,26 @@ class V33ReleaseFeaturesTests(unittest.TestCase):
         from mac_tonium.setup_wizard import check_self_update, download_latest_release
 
         fake_release = {
-            "tag_name": "v3.5.0",
-            "name": "MAC-TONIUM v3.5.0",
+            "tag_name": "v9.9.0",
+            "name": "MAC-TONIUM v9.9.0",
             "body": "Test release",
-            "html_url": "https://github.com/N1rt0nG1thub/MAC-TONIUM/releases/tag/v3.5.0",
+            "html_url": "https://github.com/N1rt0nG1thub/MAC-TONIUM/releases/tag/v9.9.0",
             "assets": [
                 {
-                    "name": "MAC-TONIUM-v3.5.0.zip",
-                    "browser_download_url": "https://github.com/N1rt0nG1thub/MAC-TONIUM/releases/download/v3.5.0/MAC-TONIUM-v3.5.0.zip",
+                    "name": "MAC-TONIUM-v9.9.0.zip",
+                    "browser_download_url": "https://github.com/N1rt0nG1thub/MAC-TONIUM/releases/download/v9.9.0/MAC-TONIUM-v9.9.0.zip",
                 }
             ],
         }
         info = check_self_update(release_data=fake_release)
         self.assertTrue(info["update_available"])
-        self.assertEqual(info["latest_version"], "3.5.0")
+        self.assertEqual(info["latest_version"], "9.9.0")
 
         with tempfile.TemporaryDirectory() as tmp:
             paths = get_paths(tmp).ensure()
             dl = download_latest_release(paths=paths, dry_run=True, release_data=fake_release)
             self.assertEqual(dl["status"], "planned")
-            self.assertTrue(dl["download_path"].endswith("MAC-TONIUM-v3.5.0.zip"))
+            self.assertTrue(dl["download_path"].endswith("MAC-TONIUM-v9.9.0.zip"))
 
             api = MacToniumAPI(mock="apple-silicon", base_dir=Path(tmp))
             code, libs = api.handle_get("/api/libraries", {})
@@ -1187,7 +1187,7 @@ class V33ReleaseFeaturesTests(unittest.TestCase):
         self.assertIn("snowCanvas", html)
         self.assertIn("fpsOverlay", html)
         self.assertIn("sidebarUpdateBtn", html)
-        self.assertIn("v3.4.0", html)
+        self.assertIn("v3.5.0", html)
 
 
 class V34GameDoctorAndEcosystemTests(unittest.TestCase):
@@ -1201,7 +1201,7 @@ class V34GameDoctorAndEcosystemTests(unittest.TestCase):
             inspect_game_executable,
         )
 
-        self.assertEqual(__version__, "3.4.0")
+        self.assertEqual(__version__, "3.5.0")
         self.assertIn("ricochet", ANTICHEAT_SIGNATURES)
 
         with tempfile.TemporaryDirectory() as tmp:

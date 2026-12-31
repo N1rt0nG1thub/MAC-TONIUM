@@ -7,7 +7,7 @@
 **Простой способ запускать Windows-игры на macOS (Apple Silicon / Intel) и Hackintosh**
 
 <p>
-  <a href="https://github.com/N1rt0nG1thub/MAC-TONIUM/releases/tag/v3.4.0"><img src="assets/badge-release.svg" alt="Release v3.4.0" /></a>
+  <a href="https://github.com/N1rt0nG1thub/MAC-TONIUM/releases/tag/v3.5.0"><img src="assets/badge-release.svg" alt="Release v3.5.0" /></a>
   <a href="#counter-strike-2-выделенный-профиль-запуска-в-mac-tonium"><img src="assets/badge-cs2.svg" alt="Counter-Strike 2 Wine + DXMT" /></a>
   <a href="https://github.com/N1rt0nG1thub/MAC-TONIUM"><img src="https://img.shields.io/badge/macOS-13%2B%20%7C%20Apple%20Silicon%20%26%20Intel-111827?logo=apple&logoColor=white" alt="macOS 13+" /></a>
   <a href="#особенности-для-hackintosh"><img src="https://img.shields.io/badge/Hackintosh-OpenCore%20Ready-f59e0b" alt="Hackintosh OpenCore Ready" /></a>
@@ -26,6 +26,18 @@
 </p>
 
 </div>
+
+---
+
+## Что нового в MAC-TONIUM v3.5.0 (Tahoe / VisionOS Liquid Glass Redesign)
+
+- **Настоящий Liquid Glass и глубина:** обсидианово-ночной фон `#07090e` с сапфирово-голубыми фоновыми свечениями (`#1d4ed8` и `#06b6d4`), матовое стекло `backdrop-filter: blur(28px) saturate(180%)` и зеркальные верхние блики на кромках.
+- **Чистая иерархия главного экрана:**
+  - Минималистичная шапка с переключателями (`Снег`, `HUD F9`, `Kill Wine`) и одной главной кнопкой **+ Добавить игру**.
+  - Единый **Bento Hero Banner** с данными железа, метриками (RAM, CPU, Auto VRAM, Runtimes, Prefixes/Games) и светящимся бейджем **DXMT · METAL 3**.
+  - Блок карточек **Быстрый запуск** для **Counter-Strike 2**, **Fortnite** и **Оптимизации системы** с кнопкой **▶ Запустить**.
+  - Сворачиваемый аккордеон **«Показать параметры запуска Proton / DXMT ▾»**, скрывающий простыню переменных окружения по умолчанию.
+- **Единая палитра и типографика:** системный `SF Pro Display` с `tabular-nums`, сапфирово-голубой градиент и изумрудный (`#10b981`) для живых статусов, плюс утончённый оверлей **FPS HUD (`F9`)**.
 
 ---
 
